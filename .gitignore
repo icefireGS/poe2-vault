@@ -1,0 +1,11 @@
+# Secrets, caches & local runtime logs
+config.json
+.env
+*.log
+cache/
+reports/
+calibration_log.jsonl
+turnover_snapshots.json
+__pycache__/
+*.pyc
+.DS_Store

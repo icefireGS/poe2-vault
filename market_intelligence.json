@@ -1,0 +1,364 @@
+{
+  "version": "p2v-intel-1.0",
+  "name": "PoE2 Vault (P2V) 1.0 瓦尔克拉斯征服者 · 量化行情打分库",
+  "season": "瓦尔克拉斯征服者",
+  "updated_at": "2026-12-14",
+  "economy": {
+    "divine_to_exalted": 120.0,
+    "chaos_to_exalted": 2.0,
+    "annul_to_exalted": 15.0,
+    "regal_to_exalted": 0.35,
+    "vaal_to_exalted": 1.5,
+    "trade_mode": "async_instant_buyout"
+  },
+  "freshness_ttl_hours": 72,
+  "freshness_map": {
+    "currency_rates": "2026-12-14T12:00:00",
+    "crafting_materials": "2026-12-14T12:00:00",
+    "weapon_attack": "2026-12-14T12:00:00",
+    "weapon_caster": "2026-12-14T12:00:00",
+    "boots": "2026-12-14T12:00:00",
+    "armour": "2026-12-14T12:00:00",
+    "amulet": "2026-12-14T12:00:00",
+    "ring": "2026-12-14T12:00:00",
+    "belt": "2026-12-14T12:00:00",
+    "quiver": "2026-12-14T12:00:00",
+    "jewel": "2026-12-14T12:00:00"
+  },
+  "crafting_materials_ex": {
+    "增幅石": 0.08,
+    "富豪石": 0.35,
+    "高级富豪石": 3.5,
+    "崇高石": 1.0,
+    "高级崇高石": 12.0,
+    "混沌石": 2.0,
+    "剥离石": 15.0,
+    "瓦尔宝珠": 1.5,
+    "工匠石": 0.6,
+    "高阶精华": 10.0,
+    "左旋崇高预兆": 18.0,
+    "右旋崇高预兆": 18.0,
+    "左旋加冕预兆": 12.0,
+    "右旋加冕预兆": 12.0,
+    "左旋剥离预兆": 75.0,
+    "右旋剥离预兆": 75.0,
+    "消减预兆(去最低阶)": 95.0,
+    "渎灵之骨/先祖词缀": 8.0
+  },
+  "craft_risk_policy": {
+    "low_risk_min_ev_ex": 6.0,
+    "low_risk_min_roi": 0.18,
+    "low_risk_max_drawdown_ratio": 0.25,
+    "high_risk_min_ev_ex": 12.0,
+    "high_risk_min_top10_mult": 2.2,
+    "self_upgrade_score_delta_alert": 12.0
+  },
+  "score_to_price_anchors_ex": [
+    [0, 0.0],
+    [25, 1.0],
+    [35, 3.0],
+    [48, 12.0],
+    [60, 35.0],
+    [72, 95.0],
+    [82, 260.0],
+    [90, 680.0],
+    [96, 1800.0],
+    [100, 4200.0]
+  ],
+  "model_params": {
+    "tier_decay_alpha": 0.42,
+    "roll_floor": 0.85,
+    "roll_span": 0.15,
+    "rarity_beta": 0.16,
+    "rarity_clip_min": 0.78,
+    "rarity_clip_max": 1.60,
+    "default_synergy_gamma": 0.50,
+    "score_saturation_tau": 6.8,
+    "corrupted_craft_mult": 0.0,
+    "corrupted_finished_penalty": 0.94,
+    "fractured_t1_bonus": 1.45,
+    "fractured_t2_bonus": 0.70,
+    "magic_t1_craft_bonus": 1.65,
+    "white_high_ilvl_bonus": 0.90
+  },
+  "grade_thresholds": [
+    { "grade": "S+", "min_score": 88, "label": "极品神装 / 镜子胚", "action": "高价精查 / 挂神圣石高价", "color": "#FF63DA" },
+    { "grade": "S",  "min_score": 76, "label": "顶级成品 / 核心毕业", "action": "走国服异步市集精查高价上架", "color": "#FFB247" },
+    { "grade": "A",  "min_score": 62, "label": "高价值精品",         "action": "查市集按中位偏高挂商店页", "color": "#54A3FF" },
+    { "grade": "B",  "min_score": 45, "label": "中档可卖 / 优质过渡", "action": "查市集快出价挂商店页", "color": "#3CD07D" },
+    { "grade": "C",  "min_score": 32, "label": "做装胚子 / 边缘价值", "action": "留做底子或低价试挂", "color": "#9CC4E4" },
+    { "grade": "D",  "min_score": 0,  "label": "低价值垃圾",         "action": "直接拆解 / 卖店", "color": "#8E96A8" }
+  ],
+  "premium_bases": {
+    "双弦弓": 1.22,
+    "君威长剑": 1.18,
+    "重革腰带": 1.25,
+    "双重腰带": 1.15,
+    "星芒护身符": 1.28,
+    "太阳护身符": 1.22,
+    "珠光项链": 1.15,
+    "裂隙戒指": 1.30,
+    "蓝玉戒指": 1.15,
+    "黄金戒指": 1.12,
+    "紫晶戒指": 1.18,
+    "红玉": 1.12,
+    "翡翠": 1.15,
+    "蓝玉": 1.18,
+    "钻石": 1.25
+  },
+  "family_base_weights": {
+    "skill_level_all": 2.40,
+    "skill_level_proj": 2.15,
+    "skill_level_spell": 2.15,
+    "skill_level_melee": 2.05,
+    "skill_level_minion": 2.00,
+    "extra_proj": 2.30,
+    "spirit": 2.05,
+    "movement_speed": 2.10,
+    "phys_pct": 1.85,
+    "phys_hybrid": 1.45,
+    "phys_flat": 1.60,
+    "ele_flat_fire": 1.50,
+    "ele_flat_cold": 1.45,
+    "ele_flat_light": 1.50,
+    "attack_speed": 1.65,
+    "cast_speed": 1.55,
+    "crit_chance": 1.55,
+    "crit_damage": 1.60,
+    "spell_damage": 1.55,
+    "extra_ele_damage": 1.70,
+    "es_flat": 1.45,
+    "es_pct": 1.55,
+    "evasion_flat": 1.10,
+    "evasion_pct": 1.20,
+    "armour_flat": 1.10,
+    "armour_pct": 1.20,
+    "armour_to_ele": 1.55,
+    "life": 1.40,
+    "mana": 1.25,
+    "mana_regen": 1.05,
+    "ele_res_all": 1.45,
+    "ele_res_single": 1.15,
+    "chaos_res": 1.50,
+    "attr_all": 1.45,
+    "attr_single": 1.05,
+    "item_rarity": 1.55,
+    "life_recoup": 1.25,
+    "leech": 1.05,
+    "rage_gain": 1.30,
+    "aoe": 1.15,
+    "proj_speed": 1.25,
+    "bow_damage": 1.40,
+    "minion_damage": 1.45,
+    "ally_aura": 1.45,
+    "block_chance": 1.30,
+    "accuracy": 0.70,
+    "life_on_kill": 0.65,
+    "life_regen": 0.60,
+    "stun_threshold": 0.45,
+    "reduced_req": 0.30,
+    "light_radius": 0.10,
+    "thorns": 0.35
+  },
+  "slot_archetypes": {
+    "weapon_attack": [
+      {
+        "id": "phys_attack_weapon",
+        "name": "高物理攻击武器（剑/弓/矛/锤/弩）",
+        "heat": 1.22,
+        "synergy_gamma": 0.62,
+        "core": {
+          "phys_pct": 1.35, "phys_hybrid": 1.15, "phys_flat": 1.25,
+          "attack_speed": 1.20, "crit_chance": 1.15, "crit_damage": 1.10,
+          "skill_level_melee": 1.20, "skill_level_proj": 1.30, "extra_proj": 1.35,
+          "leech": 0.55, "accuracy": 0.45
+        }
+      },
+      {
+        "id": "ele_attack_weapon",
+        "name": "高元素点伤武器（1.0 火焰剑/电弓/元素攻速）",
+        "heat": 1.25,
+        "synergy_gamma": 0.58,
+        "core": {
+          "ele_flat_fire": 1.30, "ele_flat_light": 1.25, "ele_flat_cold": 1.20,
+          "attack_speed": 1.25, "crit_chance": 1.15, "crit_damage": 1.15,
+          "skill_level_melee": 1.20, "skill_level_proj": 1.25, "extra_proj": 1.30,
+          "extra_ele_damage": 1.20
+        }
+      }
+    ],
+    "weapon_caster": [
+      {
+        "id": "archmage_caster",
+        "name": "法系/大法师（+法术等级+法伤/额外伤+施法+魔力）",
+        "heat": 1.20,
+        "synergy_gamma": 0.62,
+        "core": {
+          "skill_level_spell": 1.40, "skill_level_all": 1.40,
+          "spell_damage": 1.25, "extra_ele_damage": 1.30,
+          "cast_speed": 1.20, "crit_chance": 1.15, "crit_damage": 1.15,
+          "mana": 1.15, "mana_regen": 0.85, "attr_single": 0.70
+        }
+      },
+      {
+        "id": "minion_sceptre",
+        "name": "召唤精魂短杖（精魂+召唤等级+友军增益）",
+        "heat": 1.15,
+        "synergy_gamma": 0.60,
+        "core": {
+          "spirit": 1.45, "skill_level_minion": 1.40, "ally_aura": 1.25,
+          "minion_damage": 1.20, "attr_single": 0.65, "ele_res_all": 0.60
+        }
+      }
+    ],
+    "boots": [
+      {
+        "id": "es_boots",
+        "name": "高移速纯盾/混盾鞋",
+        "heat": 1.22,
+        "synergy_gamma": 0.52,
+        "required_gate": { "family": "movement_speed", "missing_multiplier": 0.42 },
+        "core": {
+          "movement_speed": 1.40, "es_flat": 1.20, "es_pct": 1.25,
+          "evasion_pct": 0.85, "ele_res_single": 1.00, "ele_res_all": 1.15,
+          "chaos_res": 1.25, "item_rarity": 1.10, "attr_single": 0.75, "mana": 0.85
+        }
+      },
+      {
+        "id": "life_armour_boots",
+        "name": "高移速血抗/护甲转元素减伤鞋（1.0 决斗者/战士热门）",
+        "heat": 1.25,
+        "synergy_gamma": 0.52,
+        "required_gate": { "family": "movement_speed", "missing_multiplier": 0.42 },
+        "core": {
+          "movement_speed": 1.40, "life": 1.20, "armour_pct": 1.00, "armour_flat": 0.90,
+          "armour_to_ele": 1.30, "ele_res_single": 1.00, "ele_res_all": 1.15,
+          "chaos_res": 1.25, "item_rarity": 1.05, "attr_single": 0.75
+        }
+      }
+    ],
+    "armour": [
+      {
+        "id": "pure_es_armour",
+        "name": "高护盾防具（CI / 大法师 / 混盾）",
+        "heat": 1.22,
+        "synergy_gamma": 0.55,
+        "core": {
+          "es_flat": 1.25, "es_pct": 1.35, "evasion_pct": 0.85, "evasion_flat": 0.75,
+          "spirit": 1.35, "ele_res_single": 1.00, "ele_res_all": 1.15, "chaos_res": 1.25,
+          "item_rarity": 1.15, "skill_level_minion": 1.30, "attr_single": 0.80, "mana": 0.90
+        }
+      },
+      {
+        "id": "armour_life_elemit",
+        "name": "高血护甲+护甲转元素减伤防具（1.0 决斗者/骑士热门）",
+        "heat": 1.24,
+        "synergy_gamma": 0.52,
+        "core": {
+          "life": 1.25, "armour_flat": 1.05, "armour_pct": 1.15, "armour_to_ele": 1.35,
+          "spirit": 1.25, "ele_res_single": 1.00, "ele_res_all": 1.15, "chaos_res": 1.25,
+          "item_rarity": 1.05, "attr_single": 0.80, "block_chance": 1.20
+        }
+      },
+      {
+        "id": "attack_gloves",
+        "name": "输出手套（点伤+攻速+近战等级+血/盾抗）",
+        "heat": 1.22,
+        "synergy_gamma": 0.55,
+        "core": {
+          "skill_level_melee": 1.35, "attack_speed": 1.25,
+          "phys_flat": 1.15, "ele_flat_fire": 1.15, "ele_flat_cold": 1.10, "ele_flat_light": 1.15,
+          "life": 1.10, "es_pct": 1.10, "armour_to_ele": 1.20,
+          "ele_res_single": 0.95, "chaos_res": 1.20, "item_rarity": 1.10, "crit_damage": 1.15
+        }
+      }
+    ],
+    "amulet": [
+      {
+        "id": "skill_spirit_amulet",
+        "name": "全能技能/精魂项链（+技能等级+精魂+血盾/稀有度）",
+        "heat": 1.28,
+        "synergy_gamma": 0.58,
+        "core": {
+          "skill_level_all": 1.40, "skill_level_melee": 1.35, "skill_level_spell": 1.35,
+          "skill_level_proj": 1.35, "skill_level_minion": 1.30, "spirit": 1.35,
+          "life": 1.10, "es_pct": 1.15, "es_flat": 1.05, "mana": 1.05,
+          "item_rarity": 1.20, "attr_all": 1.15, "crit_chance": 1.10, "crit_damage": 1.10,
+          "ele_res_all": 1.05, "chaos_res": 1.15, "life_recoup": 1.00
+        }
+      }
+    ],
+    "ring": [
+      {
+        "id": "attack_mf_ring",
+        "name": "攻击点伤/血抗/打宝戒指",
+        "heat": 1.24,
+        "synergy_gamma": 0.54,
+        "core": {
+          "phys_flat": 1.20, "ele_flat_fire": 1.20, "ele_flat_cold": 1.15, "ele_flat_light": 1.20,
+          "life": 1.15, "ele_res_all": 1.15, "ele_res_single": 1.00, "chaos_res": 1.25,
+          "item_rarity": 1.25, "attr_all": 1.15, "attr_single": 0.85, "leech": 0.75, "life_on_kill": 0.65
+        }
+      },
+      {
+        "id": "caster_mana_ring",
+        "name": "法系魔力/施法/抗性/打宝戒指",
+        "heat": 1.18,
+        "synergy_gamma": 0.54,
+        "core": {
+          "mana": 1.25, "mana_regen": 1.05, "cast_speed": 1.20, "spell_damage": 1.10,
+          "ele_res_all": 1.15, "ele_res_single": 1.00, "chaos_res": 1.25,
+          "item_rarity": 1.25, "attr_all": 1.15, "attr_single": 0.85
+        }
+      }
+    ],
+    "belt": [
+      {
+        "id": "life_res_belt",
+        "name": "高血高抗护甲腰带",
+        "heat": 1.15,
+        "synergy_gamma": 0.50,
+        "core": {
+          "life": 1.30, "armour_flat": 1.05, "ele_res_single": 1.10, "ele_res_all": 1.20,
+          "chaos_res": 1.30, "attr_single": 0.90, "mana": 0.85
+        }
+      }
+    ],
+    "quiver": [
+      {
+        "id": "bow_quiver",
+        "name": "输出箭袋（+投射物等级+点伤+攻速+暴击+投速）",
+        "heat": 1.24,
+        "synergy_gamma": 0.60,
+        "core": {
+          "skill_level_proj": 1.40, "bow_damage": 1.25, "proj_speed": 1.20,
+          "phys_flat": 1.15, "ele_flat_fire": 1.10, "ele_flat_cold": 1.10, "ele_flat_light": 1.15,
+          "attack_speed": 1.20, "crit_chance": 1.15, "crit_damage": 1.15, "life": 0.85
+        }
+      }
+    ],
+    "jewel": [
+      {
+        "id": "es_spell_jewel",
+        "name": "护盾法暴珠宝（最大ES%+法暴/施法/元素伤）",
+        "heat": 1.26,
+        "synergy_gamma": 0.68,
+        "core": {
+          "es_pct": 1.35, "crit_chance": 1.20, "crit_damage": 1.25, "cast_speed": 1.20,
+          "spell_damage": 1.15, "ele_res_all": 1.00, "mana_regen": 0.85, "aoe": 1.05
+        }
+      },
+      {
+        "id": "attack_rage_jewel",
+        "name": "近战/攻击/怒火珠宝（攻速+暴击+攻击伤+怒火/击杀回复）",
+        "heat": 1.25,
+        "synergy_gamma": 0.68,
+        "core": {
+          "attack_speed": 1.25, "crit_chance": 1.20, "crit_damage": 1.25,
+          "phys_pct": 1.15, "ele_flat_fire": 1.10, "rage_gain": 1.30,
+          "leech": 0.95, "life_on_kill": 0.90, "aoe": 1.05, "ele_res_all": 0.95
+        }
+      }
+    ]
+  }
+}
