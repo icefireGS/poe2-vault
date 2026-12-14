@@ -63,10 +63,39 @@ def score_to_estimated_ex(score: float, intel: dict[str, Any]) -> float:
     return round(float(anchors[-1][1]) * scale, 1)
 
 
-def load_my_cn_character() -> dict[str, Any] | None:
+_CHAR_REFRESH_LOCK = None
+_CHAR_REFRESH_RUNNING = False
+
+
+def _trigger_bg_wegame_refresh() -> None:
+    global _CHAR_REFRESH_RUNNING
+    import sys, threading
+    if _CHAR_REFRESH_RUNNING:
+        return
+    _CHAR_REFRESH_RUNNING = True
+
+    def _job() -> None:
+        global _CHAR_REFRESH_RUNNING
+        try:
+            if str(P2F_ROOT) not in sys.path:
+                sys.path.insert(0, str(P2F_ROOT))
+            import p2f_wegame_importer as _wgi
+            _wgi.load_saved_my_character(db=None, refresh=True)
+        except Exception:
+            pass
+        finally:
+            _CHAR_REFRESH_RUNNING = False
+
+    threading.Thread(target=_job, daemon=True).start()
+
+
+def load_my_cn_character(auto_refresh_ttl_sec: int = 300) -> dict[str, Any] | None:
     if not MY_CN_CHAR_PATH.exists():
         return None
     try:
+        import time as _t
+        if auto_refresh_ttl_sec > 0 and (_t.time() - MY_CN_CHAR_PATH.stat().st_mtime) >= auto_refresh_ttl_sec:
+            _trigger_bg_wegame_refresh()
         data = json.loads(MY_CN_CHAR_PATH.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) and data.get("ok") else None
     except Exception:
