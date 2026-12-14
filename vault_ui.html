@@ -226,6 +226,7 @@
 <nav class="tabs">
   <button class="tab-btn active" onclick="switchTab('appraise')">⚖️ 鉴宝工作台</button>
   <button class="tab-btn" onclick="switchTab('craft')">⚒️ 做装工作台 (卖货/自用)</button>
+  <button class="tab-btn" onclick="switchTab('radar')">🏆 赛季利润雷达 (选主玩法)</button>
   <button class="tab-btn" onclick="switchTab('intel')">📊 行情打分库 (3天保鲜)</button>
   <button class="tab-btn" onclick="switchTab('agent')">🤖 多专家 Agent & 实战账本</button>
   <button class="tab-btn" onclick="switchTab('settings')">⚙️ 设置与过滤器中心</button>
@@ -326,6 +327,43 @@
           <h3 style="color:var(--amber);margin-top:0;">🔥 第二层：高风险高收益搏顶建议</h3>
           <div id="tier-high-body"></div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2.5: 赛季利润雷达 -->
+  <section id="tab-radar" class="panel">
+    <div class="card" style="margin-bottom:16px;">
+      <h2>
+        <span>🏆 PoE2 1.0 赛季利润雷达（用利润、ROI 与风控客观决定本赛季主刷/主做玩法）</span>
+        <span style="display:flex;gap:8px;">
+          <button class="btn cyan sm" onclick="recomputeAtlas(false)">📐 按当前行情重算利润榜</button>
+          <button class="btn primary sm" onclick="recomputeAtlas(true)">🔄 拉国服实时材料价并重算</button>
+        </span>
+      </h2>
+      <div id="radar-meta" style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">正在加载 1.0 赛季离线利润图谱...</div>
+      <div class="stat-bar" id="radar-tier-cards"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>📊 1.0 全量 9 大做装/玩法子系统利润总榜（自动同步驱动做装引擎优先级）</span></h2>
+      <div style="overflow-x:auto;">
+        <table class="mod-table">
+          <thead>
+            <tr>
+              <th>排名</th>
+              <th>资金档位</th>
+              <th>工艺 / 赛季核心玩法</th>
+              <th>风险调整利润分</th>
+              <th>平均单次 EV</th>
+              <th>均耗成本</th>
+              <th>ROI</th>
+              <th>炸装率</th>
+              <th>最佳适配部位与盈利逻辑</th>
+            </tr>
+          </thead>
+          <tbody id="radar-tbody"></tbody>
+        </table>
       </div>
     </div>
   </section>
@@ -488,15 +526,63 @@ function gradeBadge(g) {
 
 function switchTab(id) {
   document.querySelectorAll(".tab-btn").forEach((b, i) => {
-    const names = ["appraise", "craft", "intel", "agent", "settings"];
+    const names = ["appraise", "craft", "radar", "intel", "agent", "settings"];
     b.classList.toggle("active", names[i] === id);
   });
   document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
   document.getElementById("tab-" + id).classList.add("active");
+  if (id === "radar") loadSeasonRadar();
   if (id === "intel") loadIntel();
   if (id === "agent") loadLedger();
   if (id === "settings") loadConfig();
   if (id === "craft") pollCraftState(true);
+}
+
+async function loadSeasonRadar() {
+  const r = await api("/api/season_atlas");
+  if (!r.ok || !r.atlas) return;
+  renderSeasonAtlas(r.atlas);
+}
+
+async function recomputeAtlas(refreshMats) {
+  showToast(refreshMats ? "正在拉取国服实时材料价并重算 1.0 赛季利润榜..." : "正在按当前行情重算 1.0 赛季利润总榜...");
+  const r = await api("/api/season_atlas/recompute", { refresh_materials: refreshMats });
+  if (!r.ok) return showToast("❌ 重算失败: " + (r.error || ""));
+  renderSeasonAtlas(r.atlas);
+  showToast("✅ " + (r.refresh_note ? r.refresh_note + " | " : "") + (r.message || "利润榜已更新"), 4500);
+}
+
+function renderSeasonAtlas(atlas) {
+  const audit = atlas.mod_pool_audit || {};
+  const srcCnt = Object.keys(audit.source_counts || {}).length;
+  document.getElementById("radar-meta").textContent =
+    `赛季：${atlas.season || "瓦尔克拉斯征服者"} | 基准汇率：1D=${atlas.divine_to_exalted || 120}E | 离线扫描 ${srcCnt} 类词缀来源 + ${audit.vaal_enchants_count || 337} 条瓦尔附魔 + ${Object.keys(atlas.tag_concentration_by_cat || {}).length} 部位 Tag 浓缩表 | 生成时间：${atlas.generated_at || ""}`;
+
+  const rec = atlas.recommended_playstyles || {};
+  const cardData = [
+    ["🟢 小本金起步 (< 5D)", "var(--emerald)", rec.starter_under_5d || []],
+    ["🔵 中资本滚雪球 (5D ~ 50D)", "var(--cyan)", rec.mid_5d_to_50d || []],
+    ["🔥 大资本终局冲顶 (25D+)", "var(--amber)", rec.endgame_over_25d || []],
+  ];
+  document.getElementById("radar-tier-cards").innerHTML = cardData.map(([title, col, items]) => `
+    <div class="stat-chip" style="min-width:260px;">
+      <div class="lbl" style="color:${col};font-weight:700;font-size:13px;margin-bottom:6px;">${esc(title)}</div>
+      ${items.map(s => `<div style="font-size:12px;margin-bottom:4px;color:var(--text);">• ${esc(s)}</div>`).join("") || '<div style="font-size:12px;color:var(--muted);">暂无</div>'}
+    </div>`).join("");
+
+  const tierLbl = { starter: "🟢 小本金", mid: "🔵 中资本", endgame: "🔥 大资本" };
+  document.getElementById("radar-tbody").innerHTML = (atlas.profit_leaderboard || []).map(x => `
+    <tr>
+      <td style="font-weight:900;color:var(--gold-bright);">#${x.rank}</td>
+      <td>${tierLbl[x.capital_tier] || esc(x.capital_tier)}<div style="font-size:11px;color:var(--muted);">≥${x.min_capital_div}D</div></td>
+      <td><b>${esc(x.name)}</b><div style="font-size:11.5px;color:var(--cyan);">对应刷法：${esc(x.league_source)}</div></td>
+      <td style="font-size:16px;font-weight:900;color:${x.profit_score >= 70 ? "var(--emerald)" : (x.profit_score >= 45 ? "var(--gold-bright)" : "var(--muted)")}">${x.profit_score}</td>
+      <td style="color:var(--emerald);font-weight:700;">+${x.avg_ev_ex} E<div style="font-size:11px;color:var(--muted);">(${x.avg_ev_div} D)</div></td>
+      <td>${x.avg_cost_ex} E</td>
+      <td style="font-weight:700;">${x.roi_pct}%</td>
+      <td style="color:${x.p_brick > 0.25 ? "var(--crimson)" : (x.p_brick > 0 ? "var(--amber)" : "var(--emerald)")}">${Math.round(x.p_brick * 100)}%</td>
+      <td style="max-width:340px;"><div style="font-size:12px;color:var(--gold);">${esc(x.best_slots)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(x.why)}</div></td>
+    </tr>`).join("");
 }
 
 async function api(path, body = null) {
@@ -780,8 +866,15 @@ function renderCraftState() {
         <div style="color:var(--muted);margin:3px 0;">消耗：<b>${esc(o.currency)}</b>（约 ${o.cost_ex} E） · 数学期望 EV：<b>${o.ev_ex >= 0 ? "+" : ""}${o.ev_ex} E</b> · 命中提升率：${Math.round((o.p_upgrade || 0)*100)}% · 炸装率：${Math.round((o.p_brick || 0)*100)}%</div>
         <div>${esc(o.reason || "")}</div>
       </div>`).join("");
+    const roadmapHtml = (t.roadmap && t.roadmap.length)
+      ? `<div style="margin:8px 0 10px;padding:9px 10px;background:#0b1019;border:1px dashed ${isHigh ? "rgba(245,158,11,0.45)" : "rgba(52,211,153,0.45)"};border-radius:8px;">
+          <div style="font-size:12px;font-weight:700;color:${isHigh ? "var(--amber)" : "var(--emerald)"};margin-bottom:5px;">🗺️ 多步工艺路线规划（每做完 1 步按 Ctrl+C → F7 自动重算）</div>
+          ${t.roadmap.map(st => `<div style="font-size:12px;margin-bottom:4px;"><b>第${st.step_no}步 [${esc(st.phase)}]</b>：${esc(st.action)} <span style="color:var(--muted)">(${esc(st.rule)})</span></div>`).join("")}
+        </div>`
+      : "";
     return `
       <div style="font-size:13.5px;font-weight:600;margin-bottom:8px;">${esc(t.advice || "")}</div>
+      ${roadmapHtml}
       ${t.stop_loss ? `<div style="font-size:12.5px;color:#fda4af;margin-bottom:8px;">🛑 止损线：${esc(t.stop_loss)}</div>` : ""}
       ${allOpts}`;
   };

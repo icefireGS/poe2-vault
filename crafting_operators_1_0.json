@@ -1,0 +1,116 @@
+{
+  "version": "p2v-ops-1.0",
+  "season": "瓦尔克拉斯征服者",
+  "core_refresh_materials": [
+    "神圣石", "混沌石", "剥离石", "瓦尔宝珠", "崇高石", "高级崇高石", "完美崇高石",
+    "富豪石", "高级富豪石", "完美富豪石", "高级蜕变石", "完美蜕变石", "高级增幅石", "完美增幅石",
+    "机会石", "破溃宝珠", "辛格拉的发辫",
+    "赤红之铁", "猩红之皮", "赤红之金", "科马基血瓶",
+    "符文合金", "防护合金", "迅捷合金", "天界合金", "君王合金", "超凡合金",
+    "左旋崇高预兆", "右旋崇高预兆", "同质化崇高预兆", "催化崇高预兆",
+    "左旋加冕预兆", "右旋加冕预兆", "同质化加冕预兆",
+    "左旋结晶预兆", "右旋结晶预兆", "左旋剥离预兆", "右旋剥离预兆",
+    "左旋消抹预兆", "右旋消抹预兆", "消减预兆",
+    "遗存颚骨", "遗存肋骨", "遗存锁骨", "远古颚骨", "远古肋骨", "远古锁骨",
+    "深渊回响预兆", "光明预兆", "左旋死灵预兆", "右旋死灵预兆",
+    "黑血预兆", "领主预兆", "至高预兆", "机遇预兆",
+    "建筑师宝珠", "约马克之献祭宝珠", "科佩克之献祭宝珠", "卡马萨之献祭宝珠", "尤格尔之献祭宝珠"
+  ],
+  "subsystems": [
+    {
+      "id": "white_blue_starter",
+      "name": "白蓝高物等底材起手（三阶蜕变/增幅/机会石）",
+      "league_source": "通用异界刷图 / 高物等T0底材",
+      "capital_tier": "starter",
+      "min_capital_div": 0.5,
+      "description": "用高级/完美蜕变与增幅筛高物等 T0 白蓝胚，或对高价传奇白底（重革腰带/星芒/君威长剑）博机会石。"
+    },
+    {
+      "id": "essence_blue_to_rare",
+      "name": "精华蓝升黄确定性起手（937条精华池）",
+      "league_source": "精华 (Essences)",
+      "capital_tier": "starter",
+      "min_capital_div": 1.0,
+      "description": "对单/双 T1 蓝胚使用对应强效精华 100% 写入第 3 条核心词缀，零失手稳定转黄胚出售或继续加工。"
+    },
+    {
+      "id": "abyss_desecration_loop",
+      "name": "深渊骨骸 × 回响预兆 × 光明预兆安全循环",
+      "league_source": "深渊骨骸 (Abyss) + 驱灵 (Ritual)",
+      "capital_tier": "mid",
+      "min_capital_div": 4.0,
+      "description": "用遗存/远古骨 3 选 1 或叠加回响预兆 6 选 1 补高价值渎灵槽；不满意用光明预兆+剥离石 0 毁胚重来。"
+    },
+    {
+      "id": "forgemark_fracture_lock",
+      "name": "锻印/血印重铸 & 破溃宝珠锁核（1.0 新核心）",
+      "league_source": "锻印宝库 (Forgemarks & Bloodmarks)",
+      "capital_tier": "mid",
+      "min_capital_div": 6.0,
+      "description": "用赤红之铁/猩红之皮/赤红之金替换废词并在重铸台转化为永久分裂锁定词缀（或血瓶出专属后缀），锁死核心后零风险洗另一侧。"
+    },
+    {
+      "id": "verisium_alloy_crystallisation",
+      "name": "维金合金 / 完美精华 × 结晶预兆精准手术",
+      "league_source": "维金 (Verisium) + 驱灵预兆 (Ritual)",
+      "capital_tier": "mid",
+      "min_capital_div": 8.0,
+      "description": "激活左/右旋结晶预兆锁定只剥单侧废词，100% 写入天界/君王/超凡合金或完美精华顶词。"
+    },
+    {
+      "id": "catalyst_homogenising_omen",
+      "name": "裂隙催化剂 × 催化崇高 / 同质化预兆浓缩词池",
+      "league_source": "裂隙 (Breach) + 驱灵预兆 (Ritual)",
+      "capital_tier": "mid",
+      "min_capital_div": 5.0,
+      "description": "给饰品打满 20% 对应裂隙催化剂再配合催化崇高预兆，或用同质化预兆锁现有官方 Tag，大幅拉高 T1 协同词命中率。"
+    },
+    {
+      "id": "socket_bonded_anoint_finish",
+      "name": "满孔符文 / 灵核 / 绑定词缀 / 迷雾涂油收尾套利",
+      "league_source": "符文 (Runes) + 迷雾 (Delirium) + 瓦尔灵核",
+      "capital_tier": "starter",
+      "min_capital_div": 1.0,
+      "description": "零毁胚确定性增值：把裸半成品打满孔+最优增幅器/灵核/精炼催化剂/迷雾涂油，抬升最终售价与流动性。"
+    },
+    {
+      "id": "expedition_faction_breach_tree",
+      "name": "先祖 6 大阵营词池（804条）& 起源之树专属底材",
+      "league_source": "先祖秘藏 (Expedition) + 裂隙起源之树 (Breach)",
+      "capital_tier": "mid",
+      "min_capital_div": 5.0,
+      "description": "利用先祖传说/溶剂与裂隙孕育赠礼定向产出常规通货洗不出的稀缺阵营词缀（如怒火上限/生命%/额外元素伤）。"
+    },
+    {
+      "id": "post_corrupt_sacrifice_architect",
+      "name": "腐化后二段终局冲顶（四大献祭宝珠 / 建筑师双瓦 / 辛格拉锁）",
+      "league_source": "瓦尔神庙 / 红女王宝库 (Vaal)",
+      "capital_tier": "endgame",
+      "min_capital_div": 25.0,
+      "description": "对已腐化半极品使用约马克/科佩克/卡马萨/尤格尔献祭宝珠换顶级腐化附魔，或建筑师宝珠 50/50 双瓦冲镜子级溢价。"
+    }
+  ],
+  "default_extra_material_prices_ex": {
+    "破溃宝珠": 45.0,
+    "辛格拉的发辫": 1800.0,
+    "赤红之铁": 24.0,
+    "血色之铁": 48.0,
+    "君王之铁": 95.0,
+    "猩红之皮": 22.0,
+    "不朽之皮": 80.0,
+    "赤红之金": 32.0,
+    "永恒之金": 110.0,
+    "科马基血瓶": 65.0,
+    "催化崇高预兆": 26.0,
+    "裂隙催化剂套装(20%)": 8.0,
+    "迷雾涂油(核心大点)": 14.0,
+    "满孔+顶配符文/灵核": 12.0,
+    "维金合金": 42.0,
+    "约马克之献祭宝珠": 68.0,
+    "科佩克之献祭宝珠": 55.0,
+    "卡马萨之献祭宝珠": 75.0,
+    "尤格尔之献祭宝珠": 48.0,
+    "建筑师宝珠": 110.0,
+    "结晶腐化": 35.0
+  }
+}

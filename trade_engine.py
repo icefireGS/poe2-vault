@@ -397,6 +397,24 @@ class VaultMarketManager:
                 ("剥离石", "annul_to_exalted", 2, 300),
                 ("瓦尔宝珠", "vaal_to_exalted", 1, 50),
             ]
+            # 1.0 高频核心做装材料（仅在刷新 crafting_materials 时拉取，且遵守限速控频）
+            mat_anchors = [
+                ("高级崇高石", "高级崇高石"),
+                ("破溃宝珠", "破溃宝珠"),
+                ("赤红之铁", "赤红之铁"),
+                ("猩红之皮", "猩红之皮"),
+                ("赤红之金", "赤红之金"),
+                ("遗存颚骨", "遗存渎灵骨"),
+                ("远古颚骨", "远古渎灵骨"),
+                ("深渊回响预兆", "深渊回响预兆"),
+                ("光明预兆", "光明预兆"),
+                ("左旋结晶预兆", "左旋结晶预兆"),
+                ("右旋结晶预兆", "右旋结晶预兆"),
+                ("同质化崇高预兆", "同质化崇高预兆"),
+                ("催化崇高预兆", "催化崇高预兆"),
+                ("约马克之献祭宝珠", "约马克之献祭宝珠"),
+                ("建筑师宝珠", "建筑师宝珠"),
+            ]
             eco = self.scorer.intel.setdefault("economy", {})
             mats = self.scorer.intel.setdefault("crafting_materials_ex", {})
             for cname, eco_key, min_e, max_e in anchors:
@@ -425,6 +443,35 @@ class VaultMarketManager:
                         notes.append(f"{cname}={med}E")
                 except Exception:
                     continue
+            if "crafting_materials" in targets:
+                div_rate_cur = float(eco.get("divine_to_exalted") or 120.0)
+                for q_name, mat_key in mat_anchors:
+                    try:
+                        p = {
+                            "query": {
+                                "status": {"option": "any"},
+                                "type": q_name,
+                                "filters": {"trade_filters": {"disabled": False, "filters": {"collapse": {"option": "true"}, "price": {"option": "exalted_divine", "min": 1}}}},
+                            },
+                            "sort": {"price": "asc"},
+                        }
+                        r = self.trade.search_and_fetch(p, fetch_limit=8)
+                        vals_ex = []
+                        for row in r["listings"]:
+                            pr = (row.get("listing") or {}).get("price") or {}
+                            amt = float(pr.get("amount") or 0)
+                            cur = str(pr.get("currency") or "")
+                            if cur == "exalted" and amt > 0:
+                                vals_ex.append(amt)
+                            elif cur == "divine" and amt > 0:
+                                vals_ex.append(amt * div_rate_cur)
+                        if len(vals_ex) >= 3:
+                            vals_ex.sort()
+                            med = round(vals_ex[len(vals_ex) // 2], 1)
+                            mats[mat_key] = med
+                            notes.append(f"{q_name}={med}E")
+                    except Exception:
+                        continue
             now_s = _now_iso()
             if "currency_rates" in targets:
                 fmap["currency_rates"] = now_s

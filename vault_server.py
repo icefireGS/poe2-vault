@@ -21,6 +21,7 @@ from typing import Any
 from config_loader import VAULT_ROOT, load_config, public_config_view, save_config
 from craft_engine import CraftEVEngine, MY_CN_CHAR_PATH as P2F_CHAR_PATH
 from scoring_engine import INTEL_PATH, ItemScoringEngine
+from season_analyzer import ATLAS_PATH, run_season_analysis
 from trade_engine import CALIB_LOG_PATH, REPORTS_DIR, VaultMarketManager, parse_clipboard_item_text
 from vault_agent import VaultMultiExpertAgent, generate_vault_loot_filter
 
@@ -298,6 +299,14 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
                 })
                 return
 
+            if path == "/api/season_atlas":
+                if ATLAS_PATH.exists():
+                    atlas = json.loads(ATLAS_PATH.read_text(encoding="utf-8"))
+                else:
+                    atlas = run_season_analysis(APP.scorer)
+                self._send_json({"ok": True, "atlas": atlas})
+                return
+
             if path == "/api/ledger":
                 rows = []
                 if CALIB_LOG_PATH.exists():
@@ -389,6 +398,17 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
                 res = APP.market.refresh_categories(list(cats), force=force)
                 res["freshness"] = APP.market.get_freshness_status()
                 self._send_json(res)
+                return
+
+            if path == "/api/season_atlas/recompute":
+                refresh_mats = bool(body.get("refresh_materials", False))
+                ref_msg = ""
+                if refresh_mats:
+                    r = APP.market.refresh_categories(["currency_rates", "crafting_materials"], force=True)
+                    ref_msg = r.get("message") or r.get("error") or ""
+                atlas = run_season_analysis(APP.scorer)
+                APP.crafter._load_v3_atlas()
+                self._send_json({"ok": True, "atlas": atlas, "refresh_note": ref_msg, "message": "已按当前行情与材料价重新测算 1.0 赛季利润总榜并同步至 CraftGraph v3！"})
                 return
 
             if path == "/api/intel/save":

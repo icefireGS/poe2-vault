@@ -1,0 +1,595 @@
+{
+  "version": "p2v-atlas-1.0",
+  "season": "瓦尔克拉斯征服者",
+  "generated_at": "2026-12-14T15:05:02",
+  "divine_to_exalted": 120.0,
+  "mod_pool_audit": {
+    "source_counts": {
+      "normal": 6506,
+      "socketable": 4003,
+      "bonded": 3125,
+      "essence": 937,
+      "desecrated": 560,
+      "perfect_essence": 407,
+      "corrupted": 391,
+      "corruption_upgrade": 391,
+      "berserking": 180,
+      "marksman": 168,
+      "decay": 138,
+      "soul": 126,
+      "chronomancy": 102,
+      "destruction": 90,
+      "breach_caster": 89,
+      "breach_minion": 74,
+      "breach_otherworldly": 36
+    },
+    "vaal_enchants_count": 337,
+    "exclusive_pool_highlights": {
+      "corruption_upgrade": [
+        "[法杖] 冻结积蓄值提高 (50—75)%",
+        "[法杖] 所有混沌法术技能等级 +2",
+        "[法杖] 所有冰霜法术技能等级 +2"
+      ],
+      "destruction": [
+        "[法杖] 外延物理词缀增幅提高 (10—15)%",
+        "[法杖] 外延火焰词缀增幅提高 (15—20)%",
+        "[法杖] 外延闪电词缀增幅提高 (15—20)%"
+      ],
+      "breach_otherworldly": [
+        "[项链] 获得等同于(10—20)%物理伤害的额外冰霜伤害",
+        "[项链] 击中时施加贫血，使腐化之血造成的额外生命损失提高 (2—3)%",
+        "[项链] 火焰法术暴击率提高 +(4—5)%"
+      ],
+      "breach_minion": [
+        "[戒指] 召唤生物的伤害提高 (7—9)%",
+        "[戒指] 召唤生物的伤害提高 (10—12)%",
+        "[戒指] 召唤生物的伤害提高 (13—15)%"
+      ],
+      "breach_caster": [
+        "[戒指] 魔力再生率提高 (10—19)%",
+        "[戒指] 魔力再生率提高 (20—29)%",
+        "[戒指] 魔力再生率提高 (30—39)%"
+      ],
+      "marksman": [
+        "[手套(str)] 投射物伤害提高 (11—20)%",
+        "[手套(str)] 投射物伤害提高 (21—30)%",
+        "[手套(str)] 投射物伤害提高 (31—40)%"
+      ],
+      "decay": [
+        "[手套(str)] 点燃强度提高 (20—34)%",
+        "[手套(str)] 点燃强度提高 (35—50)%",
+        "[手套(str)] 你造成的流血强度提高 (20—29)%"
+      ],
+      "chronomancy": [
+        "[鞋子(str)] 技能效果持续时间延长 (15—19)%",
+        "[鞋子(str)] 技能效果持续时间延长 (20—29)%",
+        "[鞋子(str)] 技能效果持续时间延长 (30—40)%"
+      ],
+      "soul": [
+        "[护甲(str)] 生命上限提高 (1—15)%",
+        "[护甲(str)] 魔力上限提高 (1—15)%",
+        "[护甲(str)] 精魂提高 (1—15)%"
+      ],
+      "berserking": [
+        "[头盔(str)] +(4—7) 怒火上限",
+        "[头盔(str)] +(8—12) 怒火上限",
+        "[头盔(str)] 战吼的伤害提高 (20—34)%"
+      ]
+    }
+  },
+  "tag_concentration_by_cat": {
+    "法杖": {
+      "base_t1_t3_hit_rate": 0.0841,
+      "top_tag_lifts": {
+        "速度": 3.62,
+        "施法": 3.08,
+        "暴击": 2.69,
+        "元素": 1.98,
+        "火焰": 1.98,
+        "冰霜": 1.98,
+        "闪电": 1.98,
+        "伤害": 1.98
+      }
+    },
+    "单手锤": {
+      "base_t1_t3_hit_rate": 0.0451,
+      "top_tag_lifts": {
+        "暴击": 5.02,
+        "速度": 3.35,
+        "攻击": 1.36,
+        "物理": 1.26
+      }
+    },
+    "权杖": {
+      "base_t1_t3_hit_rate": 0.0902,
+      "top_tag_lifts": {
+        "宝石": 6.0,
+        "速度": 6.0,
+        "施法": 6.0,
+        "物理": 2.56,
+        "攻击": 2.21,
+        "暴击": 1.25
+      }
+    },
+    "战矛": {
+      "base_t1_t3_hit_rate": 0.0451,
+      "top_tag_lifts": {
+        "暴击": 5.01,
+        "速度": 3.35,
+        "物理": 1.26,
+        "攻击": 1.21
+      }
+    },
+    "弓类": {
+      "base_t1_t3_hit_rate": 0.0607,
+      "top_tag_lifts": {
+        "速度": 6.0,
+        "暴击": 3.72
+      }
+    },
+    "长杖": {
+      "base_t1_t3_hit_rate": 0.0841,
+      "top_tag_lifts": {
+        "速度": 3.62,
+        "施法": 3.08,
+        "暴击": 2.69,
+        "元素": 1.98,
+        "火焰": 1.98,
+        "冰霜": 1.98,
+        "闪电": 1.98,
+        "伤害": 1.98
+      }
+    },
+    "双手锤": {
+      "base_t1_t3_hit_rate": 0.0451,
+      "top_tag_lifts": {
+        "暴击": 5.02,
+        "速度": 3.35,
+        "攻击": 1.36,
+        "物理": 1.26
+      }
+    },
+    "节杖": {
+      "base_t1_t3_hit_rate": 0.0451,
+      "top_tag_lifts": {
+        "暴击": 5.01,
+        "速度": 3.35,
+        "攻击": 1.36,
+        "物理": 1.26
+      }
+    },
+    "战弩": {
+      "base_t1_t3_hit_rate": 0.0607,
+      "top_tag_lifts": {
+        "速度": 6.0,
+        "暴击": 3.72
+      }
+    },
+    "魔符": {
+      "base_t1_t3_hit_rate": 0.0447,
+      "top_tag_lifts": {
+        "暴击": 5.07,
+        "速度": 3.38,
+        "攻击": 1.36,
+        "物理": 1.27
+      }
+    },
+    "项链": {
+      "base_t1_t3_hit_rate": 0.1001,
+      "top_tag_lifts": {
+        "宝石": 6.0,
+        "召唤生物": 6.0,
+        "施法": 5.61,
+        "速度": 4.99,
+        "伤害": 3.92,
+        "暴击": 2.25,
+        "攻击": 1.24
+      }
+    },
+    "戒指": {
+      "base_t1_t3_hit_rate": 0.0412,
+      "top_tag_lifts": {
+        "施法": 6.0,
+        "速度": 6.0,
+        "物理": 5.6,
+        "攻击": 1.71,
+        "伤害": 1.53
+      }
+    },
+    "手套(str)": {
+      "base_t1_t3_hit_rate": 0.0927,
+      "top_tag_lifts": {
+        "速度": 6.0,
+        "暴击": 6.0,
+        "物理": 2.49,
+        "护甲": 1.8,
+        "攻击": 1.54
+      }
+    },
+    "手套(dex)": {
+      "base_t1_t3_hit_rate": 0.0682,
+      "top_tag_lifts": {
+        "速度": 6.0,
+        "暴击": 6.0,
+        "物理": 3.38,
+        "攻击": 2.09,
+        "伤害": 1.35
+      }
+    },
+    "手套(int)": {
+      "base_t1_t3_hit_rate": 0.0972,
+      "top_tag_lifts": {
+        "速度": 6.0,
+        "暴击": 6.0,
+        "能量护盾": 2.37,
+        "物理": 2.37,
+        "攻击": 1.46
+      }
+    },
+    "手套(str_dex)": {
+      "base_t1_t3_hit_rate": 0.0864,
+      "top_tag_lifts": {
+        "速度": 6.0,
+        "暴击": 6.0,
+        "物理": 2.67,
+        "护甲": 2.04,
+        "攻击": 1.65
+      }
+    },
+    "手套(str_int)": {
+      "base_t1_t3_hit_rate": 0.109,
+      "top_tag_lifts": {
+        "速度": 6.0,
+        "暴击": 5.5,
+        "护甲": 2.66,
+        "能量护盾": 2.12,
+        "物理": 2.12,
+        "攻击": 1.31
+      }
+    },
+    "手套(dex_int)": {
+      "base_t1_t3_hit_rate": 0.0972,
+      "top_tag_lifts": {
+        "速度": 6.0,
+        "暴击": 6.0,
+        "闪避": 2.37,
+        "能量护盾": 2.37,
+        "物理": 2.37,
+        "攻击": 1.46
+      }
+    },
+    "鞋子(str)": {
+      "base_t1_t3_hit_rate": 0.0988,
+      "top_tag_lifts": {
+        "速度": 5.06,
+        "护甲": 2.53
+      }
+    },
+    "鞋子(dex)": {
+      "base_t1_t3_hit_rate": 0.0697,
+      "top_tag_lifts": {
+        "速度": 6.0
+      }
+    },
+    "鞋子(int)": {
+      "base_t1_t3_hit_rate": 0.1046,
+      "top_tag_lifts": {
+        "速度": 4.78,
+        "能量护盾": 2.73
+      }
+    },
+    "鞋子(str_dex)": {
+      "base_t1_t3_hit_rate": 0.092,
+      "top_tag_lifts": {
+        "护甲": 6.0,
+        "速度": 5.44
+      }
+    },
+    "鞋子(str_int)": {
+      "base_t1_t3_hit_rate": 0.1186,
+      "top_tag_lifts": {
+        "速度": 4.22,
+        "护甲": 3.11,
+        "能量护盾": 2.41
+      }
+    },
+    "鞋子(dex_int)": {
+      "base_t1_t3_hit_rate": 0.1046,
+      "top_tag_lifts": {
+        "速度": 4.78,
+        "闪避": 2.73,
+        "能量护盾": 2.73
+      }
+    },
+    "护甲(str)": {
+      "base_t1_t3_hit_rate": 0.0367,
+      "top_tag_lifts": {
+        "护甲": 3.14,
+        "元素": 2.72
+      }
+    },
+    "护甲(int)": {
+      "base_t1_t3_hit_rate": 0.0391,
+      "top_tag_lifts": {
+        "能量护盾": 3.83
+      }
+    },
+    "护甲(str_dex)": {
+      "base_t1_t3_hit_rate": 0.0259,
+      "top_tag_lifts": {
+        "护甲": 6.0,
+        "元素": 2.14
+      }
+    },
+    "护甲(str_int)": {
+      "base_t1_t3_hit_rate": 0.0537,
+      "top_tag_lifts": {
+        "护甲": 3.64,
+        "能量护盾": 2.79
+      }
+    },
+    "护甲(dex_int)": {
+      "base_t1_t3_hit_rate": 0.0391,
+      "top_tag_lifts": {
+        "闪避": 3.83,
+        "能量护盾": 3.83
+      }
+    },
+    "头盔(str)": {
+      "base_t1_t3_hit_rate": 0.084,
+      "top_tag_lifts": {
+        "召唤生物": 6.0,
+        "宝石": 6.0,
+        "暴击": 5.56,
+        "护甲": 1.49,
+        "元素": 1.23
+      }
+    },
+    "头盔(dex)": {
+      "base_t1_t3_hit_rate": 0.0572,
+      "top_tag_lifts": {
+        "召唤生物": 6.0,
+        "宝石": 6.0,
+        "暴击": 6.0
+      }
+    },
+    "头盔(int)": {
+      "base_t1_t3_hit_rate": 0.0884,
+      "top_tag_lifts": {
+        "召唤生物": 6.0,
+        "宝石": 6.0,
+        "暴击": 5.28,
+        "能量护盾": 1.79
+      }
+    },
+    "头盔(str_dex)": {
+      "base_t1_t3_hit_rate": 0.0763,
+      "top_tag_lifts": {
+        "召唤生物": 6.0,
+        "宝石": 6.0,
+        "暴击": 6.0,
+        "护甲": 1.36
+      }
+    },
+    "头盔(str_int)": {
+      "base_t1_t3_hit_rate": 0.1013,
+      "top_tag_lifts": {
+        "召唤生物": 6.0,
+        "宝石": 6.0,
+        "暴击": 4.61,
+        "护甲": 2.07,
+        "能量护盾": 1.56
+      }
+    },
+    "头盔(dex_int)": {
+      "base_t1_t3_hit_rate": 0.0884,
+      "top_tag_lifts": {
+        "召唤生物": 6.0,
+        "宝石": 6.0,
+        "暴击": 5.28,
+        "闪避": 1.79,
+        "能量护盾": 1.79
+      }
+    },
+    "箭袋": {
+      "base_t1_t3_hit_rate": 0.1125,
+      "top_tag_lifts": {
+        "物理": 2.05,
+        "暴击": 2.01,
+        "速度": 1.91,
+        "攻击": 1.29
+      }
+    },
+    "法器": {
+      "base_t1_t3_hit_rate": 0.1242,
+      "top_tag_lifts": {
+        "宝石": 6.0,
+        "暴击": 3.76,
+        "施法": 3.72,
+        "速度": 3.66,
+        "能量护盾": 1.86
+      }
+    }
+  },
+  "profit_leaderboard": [
+    {
+      "id": "abyss_desecration_loop",
+      "name": "深渊骨骸 × 回响预兆 × 光明预兆安全循环",
+      "league_source": "深渊骨骸 (Abyss) + 驱灵 (Ritual)",
+      "capital_tier": "mid",
+      "min_capital_div": 4.0,
+      "description": "用遗存/远古骨 3 选 1 或叠加回响预兆 6 选 1 补高价值渎灵槽；不满意用光明预兆+剥离石 0 毁胚重来。",
+      "avg_ev_ex": 480.0,
+      "avg_ev_div": 4.0,
+      "avg_cost_ex": 35.0,
+      "roi_pct": 1371.4,
+      "p_brick": 0.0,
+      "profit_score": 100.0,
+      "best_slots": "武器 / 箭袋 / 鞋子 / 饰品（4~5词空1槽半成品）",
+      "why": "3选1/6选1数学期望远超裸崇高，且有「光明预兆+剥离石」0毁胚安全回退循环，风险调整收益稳居 1.0 第一梯队！",
+      "rank": 1
+    },
+    {
+      "id": "verisium_alloy_crystallisation",
+      "name": "维金合金 / 完美精华 × 结晶预兆精准手术",
+      "league_source": "维金 (Verisium) + 驱灵预兆 (Ritual)",
+      "capital_tier": "mid",
+      "min_capital_div": 8.0,
+      "description": "激活左/右旋结晶预兆锁定只剥单侧废词，100% 写入天界/君王/超凡合金或完美精华顶词。",
+      "avg_ev_ex": 420.0,
+      "avg_ev_div": 3.5,
+      "avg_cost_ex": 73.0,
+      "roi_pct": 575.3,
+      "p_brick": 0.0,
+      "profit_score": 99.5,
+      "best_slots": "单侧有1废词的高分武器 / 护甲 / 饰品",
+      "why": "左右旋结晶预兆把合金/完美精华的随机删词变成手术刀级定向替换，单侧仅1废词时 0% 误伤率直接变顶配。",
+      "rank": 2
+    },
+    {
+      "id": "essence_blue_to_rare",
+      "name": "精华蓝升黄确定性起手（937条精华池）",
+      "league_source": "精华 (Essences)",
+      "capital_tier": "starter",
+      "min_capital_div": 1.0,
+      "description": "对单/双 T1 蓝胚使用对应强效精华 100% 写入第 3 条核心词缀，零失手稳定转黄胚出售或继续加工。",
+      "avg_ev_ex": 72.0,
+      "avg_ev_div": 0.6,
+      "avg_cost_ex": 10.0,
+      "roi_pct": 720.0,
+      "p_brick": 0.0,
+      "profit_score": 79.3,
+      "best_slots": "ilvl 81/82 T1 蓝装（双弦弓/太阳护身符/丝绸便鞋）",
+      "why": "小本金神技！100% 定向写入核心词缀零失手，1D 起步即可滚雪球，且产出的 3 词黄胚可无缝转进深渊或卖给大佬。",
+      "rank": 3
+    },
+    {
+      "id": "expedition_faction_breach_tree",
+      "name": "先祖 6 大阵营词池（804条）& 起源之树专属底材",
+      "league_source": "先祖秘藏 (Expedition) + 裂隙起源之树 (Breach)",
+      "capital_tier": "mid",
+      "min_capital_div": 5.0,
+      "description": "利用先祖传说/溶剂与裂隙孕育赠礼定向产出常规通货洗不出的稀缺阵营词缀（如怒火上限/生命%/额外元素伤）。",
+      "avg_ev_ex": 53.0,
+      "avg_ev_div": 0.44,
+      "avg_cost_ex": 25.0,
+      "roi_pct": 212.0,
+      "p_brick": 0.05,
+      "profit_score": 60.2,
+      "best_slots": "胸甲(生命%)/头盔(怒火上限)/戒指项链(起源之树专属)",
+      "why": "产出普通通货绝对洗不出来的稀缺阵营专属词缀，竞争少、溢价稳定。",
+      "rank": 4
+    },
+    {
+      "id": "forgemark_fracture_lock",
+      "name": "锻印/血印重铸 & 破溃宝珠锁核（1.0 新核心）",
+      "league_source": "锻印宝库 (Forgemarks & Bloodmarks)",
+      "capital_tier": "mid",
+      "min_capital_div": 6.0,
+      "description": "用赤红之铁/猩红之皮/赤红之金替换废词并在重铸台转化为永久分裂锁定词缀（或血瓶出专属后缀），锁死核心后零风险洗另一侧。",
+      "avg_ev_ex": 89.3,
+      "avg_ev_div": 0.74,
+      "avg_cost_ex": 34.5,
+      "roi_pct": 258.8,
+      "p_brick": 0.22,
+      "profit_score": 58.9,
+      "best_slots": "带 T1 移速/技能等级/物伤的半成品黄装",
+      "why": "1.0 全新锻印重铸与破溃宝珠锁死核心 T1 后，后续剥离/消抹/合金的破产率骤降，适合中资本批量造中高端货。",
+      "rank": 5
+    },
+    {
+      "id": "socket_bonded_anoint_finish",
+      "name": "满孔符文 / 灵核 / 绑定词缀 / 迷雾涂油收尾套利",
+      "league_source": "符文 (Runes) + 迷雾 (Delirium) + 瓦尔灵核",
+      "capital_tier": "starter",
+      "min_capital_div": 1.0,
+      "description": "零毁胚确定性增值：把裸半成品打满孔+最优增幅器/灵核/精炼催化剂/迷雾涂油，抬升最终售价与流动性。",
+      "avg_ev_ex": 34.1,
+      "avg_ev_div": 0.28,
+      "avg_cost_ex": 16.9,
+      "roi_pct": 201.8,
+      "p_brick": 0.0,
+      "profit_score": 57.1,
+      "best_slots": "高分裸半成品项链/武器/护甲",
+      "why": "0 毁胚低门槛收尾套利：扫市集未打孔/未涂油的便宜半成品，补齐孔位+最优灵核/涂油转手溢价出货。",
+      "rank": 6
+    },
+    {
+      "id": "post_corrupt_sacrifice_architect",
+      "name": "腐化后二段终局冲顶（四大献祭宝珠 / 建筑师双瓦 / 辛格拉锁）",
+      "league_source": "瓦尔神庙 / 红女王宝库 (Vaal)",
+      "capital_tier": "endgame",
+      "min_capital_div": 25.0,
+      "description": "对已腐化半极品使用约马克/科佩克/卡马萨/尤格尔献祭宝珠换顶级腐化附魔，或建筑师宝珠 50/50 双瓦冲镜子级溢价。",
+      "avg_ev_ex": 188.9,
+      "avg_ev_div": 1.57,
+      "avg_cost_ex": 89.0,
+      "roi_pct": 212.2,
+      "p_brick": 0.52,
+      "profit_score": 43.1,
+      "best_slots": "已腐化但差临门一脚的 5D~30D 准极品",
+      "why": "高资本高方差终局印钞机：成功一次翻 2.5~3 倍直奔镜子价，但 50%+ 毁胚率要求至少准备 25D+ 抗波动本金。",
+      "rank": 7
+    },
+    {
+      "id": "catalyst_homogenising_omen",
+      "name": "裂隙催化剂 × 催化崇高 / 同质化预兆浓缩词池",
+      "league_source": "裂隙 (Breach) + 驱灵预兆 (Ritual)",
+      "capital_tier": "mid",
+      "min_capital_div": 5.0,
+      "description": "给饰品打满 20% 对应裂隙催化剂再配合催化崇高预兆，或用同质化预兆锁现有官方 Tag，大幅拉高 T1 协同词命中率。",
+      "avg_ev_ex": 18.0,
+      "avg_ev_div": 0.15,
+      "avg_cost_ex": 35.0,
+      "roi_pct": 51.4,
+      "p_brick": 0.0,
+      "profit_score": 38.0,
+      "best_slots": "双T1/三T1饰品（项链/戒指/腰带）与同标签武器",
+      "why": "裂隙催化剂+催化崇高预兆/同质化预兆将目标词池浓缩 2~4 倍，0 毁胚风险，饰品利润率极高。",
+      "rank": 8
+    },
+    {
+      "id": "white_blue_starter",
+      "name": "白蓝高物等底材起手（三阶蜕变/增幅/机会石）",
+      "league_source": "通用异界刷图 / 高物等T0底材",
+      "capital_tier": "starter",
+      "min_capital_div": 0.5,
+      "description": "用高级/完美蜕变与增幅筛高物等 T0 白蓝胚，或对高价传奇白底（重革腰带/星芒/君威长剑）博机会石。",
+      "avg_ev_ex": 14.3,
+      "avg_ev_div": 0.12,
+      "avg_cost_ex": 6.0,
+      "roi_pct": 238.3,
+      "p_brick": 0.45,
+      "profit_score": 31.1,
+      "best_slots": "ilvl 82 T0白底 + 重革腰带/星芒/君威长剑",
+      "why": "零门槛刷图顺手捡底材点完美蜕变/增幅出货；机会石博猎首/梦语属高方差彩票（建议按闲钱小搏）。",
+      "rank": 9
+    }
+  ],
+  "recommended_playstyles": {
+    "starter_under_5d": [
+      "#3 精华蓝升黄确定性起手（937条精华池）（利润分 79.3 | 均赚 +72.0E | 炸装率 0%）",
+      "#6 满孔符文 / 灵核 / 绑定词缀 / 迷雾涂油收尾套利（利润分 57.1 | 均赚 +34.1E | 炸装率 0%）",
+      "#9 白蓝高物等底材起手（三阶蜕变/增幅/机会石）（利润分 31.1 | 均赚 +14.3E | 炸装率 45%）"
+    ],
+    "mid_5d_to_50d": [
+      "#1 深渊骨骸 × 回响预兆 × 光明预兆安全循环（利润分 100.0 | 均赚 +480.0E | 炸装率 0%）",
+      "#2 维金合金 / 完美精华 × 结晶预兆精准手术（利润分 99.5 | 均赚 +420.0E | 炸装率 0%）",
+      "#4 先祖 6 大阵营词池（804条）& 起源之树专属底材（利润分 60.2 | 均赚 +53.0E | 炸装率 5%）"
+    ],
+    "endgame_over_25d": [
+      "#7 腐化后二段终局冲顶（四大献祭宝珠 / 建筑师双瓦 / 辛格拉锁）（利润分 43.1 | 均赚 +188.9E | 炸装率 52%）"
+    ]
+  },
+  "subsystem_profit_boost": {
+    "abyss_desecration_loop": 1.2,
+    "verisium_alloy_crystallisation": 1.198,
+    "essence_blue_to_rare": 1.134,
+    "expedition_faction_breach_tree": 1.073,
+    "forgemark_fracture_lock": 1.068,
+    "socket_bonded_anoint_finish": 1.063,
+    "post_corrupt_sacrifice_architect": 1.018,
+    "catalyst_homogenising_omen": 1.002,
+    "white_blue_starter": 0.98
+  }
+}

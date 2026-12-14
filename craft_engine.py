@@ -232,10 +232,32 @@ class CraftEVEngine:
 
     def __init__(self, scoring_engine: ItemScoringEngine | None = None) -> None:
         self.scorer = scoring_engine or ItemScoringEngine()
+        self._extra_mats: dict[str, float] = {}
+        self._atlas: dict[str, Any] = {}
+        self._load_v3_atlas()
+
+    def _load_v3_atlas(self) -> None:
+        ops_p = VAULT_ROOT / "crafting_operators_1_0.json"
+        if ops_p.exists():
+            try:
+                ops = json.loads(ops_p.read_text(encoding="utf-8"))
+                self._extra_mats = {k: float(v) for k, v in (ops.get("default_extra_material_prices_ex") or {}).items()}
+            except Exception:
+                pass
+        atlas_p = VAULT_ROOT / "season_craft_atlas_1_0.json"
+        if atlas_p.exists():
+            try:
+                self._atlas = json.loads(atlas_p.read_text(encoding="utf-8"))
+            except Exception:
+                pass
 
     def _mat_cost(self, name: str, default: float = 1.0) -> float:
         mats = self.scorer.intel.get("crafting_materials_ex") or {}
-        return float(mats.get(name, default))
+        if name in mats:
+            return float(mats[name])
+        if name in self._extra_mats:
+            return float(self._extra_mats[name])
+        return float(default)
 
     def _candidate_pool(
         self,
@@ -827,6 +849,305 @@ class CraftEVEngine:
             "stop_rule": f"出上方任一 T1/T2 协同词缀后，估价突破 {int(round(max(base_v0 * 1.6, base_v0 + cost_ex + 25)))}E 可评估停手出售。",
         }
 
+    def _simulate_post_corrupt_endgame(self, item: dict[str, Any], scored: dict[str, Any], base_v0: float, slot_group: str) -> list[dict[str, Any]]:
+        """1.0 已腐化装备并非终点：四大献祭宝珠（删1显式换顶级腐化阶） + 建筑师宝珠（50/50双瓦冲镜子价）！"""
+        out: list[dict[str, Any]] = []
+        base_score = float(scored.get("score") or 0.0)
+        if base_v0 < 80.0 or base_score < 62.0:
+            return out
+
+        sac_map = {
+            "weapon_attack": ("约马克之献祭宝珠", 68.0),
+            "weapon_caster": ("约马克之献祭宝珠", 68.0),
+            "quiver": ("约马克之献祭宝珠", 68.0),
+            "amulet": ("卡马萨之献祭宝珠", 75.0),
+            "ring": ("卡马萨之献祭宝珠", 75.0),
+            "belt": ("卡马萨之献祭宝珠", 75.0),
+            "jewel": ("尤格尔之献祭宝珠", 48.0),
+        }
+        sac_name, sac_def = sac_map.get(slot_group, ("科佩克之献祭宝珠", 55.0))
+        c_sac = self._mat_cost(sac_name, sac_def)
+
+        mods_ev = (scored.get("breakdown") or {}).get("mod_evaluations") or []
+        exp_mods = [m for m in mods_ev if not str(m.get("text", "")).startswith(("[符文]", "[基底]", "[附魔]", "[分裂]"))]
+        dead_cnt = sum(1 for m in exp_mods if float(m.get("u_score") or 0.0) < 0.65)
+        total_exp = max(1, len(exp_mods))
+        # 若删掉的是废词 -> 顶级腐化附魔暴涨 2.5x；若删掉核心 T1 -> 贬值至 45%
+        p_win = max(0.18, min(0.65, (dead_cnt / total_exp) * 0.85 + 0.15))
+        p_brick = 1.0 - p_win
+        v_win = base_v0 * (2.6 if base_score >= 78 else 2.1)
+        v_lose = base_v0 * 0.45
+        ev_sac = round(p_win * v_win + p_brick * v_lose - base_v0 - c_sac, 1)
+        inv = max(1.0, base_v0 + c_sac)
+        dd = p_brick * max(0.0, base_v0 + c_sac - v_lose)
+        out.append({
+            "step_id": "orb_of_sacrifice",
+            "step_name": f"[瓦尔二段] {sac_name}（以随机删1显式词为代价，大幅升阶腐化附魔）",
+            "system": "瓦尔二段",
+            "risk_tier": "high",
+            "materials": f"{sac_name} ×1",
+            "currency": f"{sac_name} ×1",
+            "cost_ex": round(c_sac, 2),
+            "ev_ex": ev_sac,
+            "roi": round(ev_sac / inv, 3),
+            "p_profit": round(p_win, 3),
+            "p_upgrade": round(p_win, 3),
+            "p_loss": round(p_brick, 3),
+            "p_brick": round(p_brick, 3),
+            "downside_risk_ex": round(dd, 2),
+            "drawdown_ratio": round(dd / inv, 3),
+            "worst_case_ex": round(v_lose, 1),
+            "top10_value_ex": round(v_win, 1),
+            "craft_ratio": round(ev_sac / (dd + 1.0), 2),
+            "hit_highlights": [f"命中删废词({dead_cnt}/{total_exp})+顶阶腐化附魔({int(p_win*100)}%) → 估约 {int(round(v_win))}E"],
+            "reason": f"1.0 红女王宝库专属工艺：当前显式词中有 {dead_cnt} 条废词，删废词升阶附魔期望净利 {ev_sac:+.1f}E（⚠️ 误删核心词概率 {int(p_brick*100)}%）。",
+            "stop_rule": "仅对非自用唯一主装、且已有优质腐化基底但含 1~2 条废显式词的装备操作。",
+        })
+
+        # 建筑师宝珠（50/50 二次双瓦：50% 加第二条强力腐化附魔翻 2.7x，50% 直接摧毁！）
+        c_arch = self._mat_cost("建筑师宝珠", 110.0)
+        v_arch_win = base_v0 * (2.8 if base_score >= 82 else 2.3)
+        ev_arch = round(0.50 * v_arch_win - base_v0 - c_arch, 1)
+        inv_a = max(1.0, base_v0 + c_arch)
+        out.append({
+            "step_id": "architect_double_corrupt",
+            "step_name": "[瓦尔二段] 建筑师宝珠（50% 追加第二条腐化附魔翻倍 / 50% 彻底摧毁！）",
+            "system": "瓦尔二段",
+            "risk_tier": "high",
+            "materials": "建筑师宝珠 ×1",
+            "currency": "建筑师宝珠 ×1",
+            "cost_ex": round(c_arch, 2),
+            "ev_ex": ev_arch,
+            "roi": round(ev_arch / inv_a, 3),
+            "p_profit": 0.50,
+            "p_upgrade": 0.50,
+            "p_loss": 0.50,
+            "p_brick": 0.50,
+            "downside_risk_ex": round(0.50 * inv_a, 2),
+            "drawdown_ratio": 0.50,
+            "worst_case_ex": 0.0,
+            "top10_value_ex": round(v_arch_win, 1),
+            "craft_ratio": round(ev_arch / (0.50 * inv_a + 1.0), 2),
+            "hit_highlights": [f"50% 成功追加双腐化附魔 → 估约 {int(round(v_arch_win))}E（50% 装备直接消失）"],
+            "reason": "极高方差大资本终局冲顶工具；仅建议本金充足(25D+)且目标双瓦溢价极高时搏顶。",
+            "stop_rule": "绝不对自用主装使用；建议先确保有备胎装。",
+        })
+        return out
+
+    def _simulate_forgemark_and_catalyst_and_finish(
+        self,
+        item: dict[str, Any],
+        scored: dict[str, Any],
+        base_v0: float,
+        mod_cat: str,
+        slot_group: str,
+        open_p: int,
+        open_s: int,
+        has_fractured: bool,
+        has_rune: bool,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """补充 1.0 三大关键系统算子：锻印/血印锁核 + 裂隙催化×催化崇高预兆 + 满孔符文/灵核/迷雾涂油收尾套利。"""
+        low_add: list[dict[str, Any]] = []
+        high_add: list[dict[str, Any]] = []
+        base_score = float(scored.get("score") or 0.0)
+        mods_ev = (scored.get("breakdown") or {}).get("mod_evaluations") or []
+        exp_mods = [m for m in mods_ev if not str(m.get("text", "")).startswith(("[符文]", "[基底]", "[附魔]", "[分裂]"))]
+        t1_cnt = sum(1 for m in exp_mods if str(m.get("tier") or "").startswith("T1/"))
+        dead_cnt = sum(1 for m in exp_mods if float(m.get("u_score") or 0.0) < 0.6)
+
+        # A. 锻印重铸 / 破溃宝珠锁核（1.0 核心机制：未分裂且有 T1+废词的 4~5 词半成品）
+        if not has_fractured and t1_cnt >= 1 and dead_cnt >= 1 and 3 <= len(exp_mods) <= 5 and base_v0 >= 40.0:
+            fg_map = {
+                "weapon_attack": ("赤红之铁", 24.0), "weapon_caster": ("赤红之铁", 24.0), "quiver": ("赤红之铁", 24.0),
+                "amulet": ("赤红之金", 32.0), "ring": ("赤红之金", 32.0),
+            }
+            fg_name, fg_def = fg_map.get(slot_group, ("猩红之皮", 22.0))
+            c_fg = self._mat_cost(fg_name, fg_def)
+            # 锻印替换废词并在重铸台转化为随机永久分裂词（约 35% 命中核心分裂词升值 2.1x，其余保底 1.05x）
+            p_hit = 0.35
+            v_hit = base_v0 * 2.15
+            ev_fg = round(p_hit * v_hit + (1.0 - p_hit) * (base_v0 * 0.96) - base_v0 - c_fg, 1)
+            if ev_fg > 8.0:
+                inv = max(1.0, base_v0 + c_fg)
+                dd = (1.0 - p_hit) * (c_fg + base_v0 * 0.04)
+                high_add.append({
+                    "step_id": "forgemark_reforge",
+                    "step_name": f"[锻印锁核] {fg_name} 替换废词 → 重铸台生成永久分裂锁词",
+                    "system": "锻印",
+                    "risk_tier": "high",
+                    "materials": f"{fg_name} ×1",
+                    "currency": f"{fg_name} ×1",
+                    "cost_ex": round(c_fg, 2),
+                    "ev_ex": ev_fg,
+                    "roi": round(ev_fg / inv, 3),
+                    "p_profit": p_hit,
+                    "p_upgrade": p_hit,
+                    "p_loss": round(1.0 - p_hit, 3),
+                    "p_brick": 0.08,
+                    "downside_risk_ex": round(dd, 2),
+                    "drawdown_ratio": round(dd / inv, 3),
+                    "worst_case_ex": round(max(0.0, base_v0 * 0.92 - c_fg), 1),
+                    "top10_value_ex": round(v_hit, 1),
+                    "craft_ratio": round(ev_fg / (dd + 1.0), 2),
+                    "hit_highlights": [f"用{fg_name}把废词转为永久分裂词（每件限1次），锁核后可零风险洗另一侧 → 估约 {int(round(v_hit))}E"],
+                    "reason": "1.0 瓦尔克拉斯征服者核心锁词工艺：每件装备仅能锻印重铸 1 次，建议对高物等 T0 胚子使用。",
+                    "stop_rule": "出优质分裂词后立刻转入结晶预兆+合金或深渊安全循环封顶。",
+                })
+
+        # B. 裂隙催化剂 × 催化崇高预兆（饰品专属跨系统红利：先打满 20% 催化剂再点催化崇高！）
+        if slot_group in ("amulet", "ring", "belt") and (open_p + open_s) > 0 and base_v0 >= 35.0:
+            c_cat = self._mat_cost("裂隙催化剂套装(20%)", 8.0) + self._mat_cost("催化崇高预兆", 26.0) + self._mat_cost("崇高石", 1.0)
+            tag_info = ((self._atlas.get("tag_concentration_by_cat") or {}).get(mod_cat) or {})
+            top_lifts = tag_info.get("top_tag_lifts") or {}
+            best_tag, lift = next(iter(top_lifts.items()), ("生命/元素", 2.4))
+            # 利用离线赛季分析器算出的真实 Tag 浓缩倍率估算增幅
+            p_up = min(0.68, 0.22 * min(3.2, float(lift)))
+            v_up = base_v0 * (1.75 if base_score >= 68 else 1.55) + 45.0
+            ev_cat = round(p_up * v_up + (1.0 - p_up) * base_v0 - base_v0 - c_cat, 1)
+            if ev_cat > 6.0:
+                dd = (1.0 - p_up) * c_cat
+                low_add.append({
+                    "step_id": "breach_catalyst_exalt",
+                    "step_name": f"[裂隙×预兆] 20% 裂隙催化剂 + 催化崇高预兆（浓缩 [{best_tag}] 权重 {lift}x）",
+                    "system": "裂隙×预兆",
+                    "risk_tier": "low",
+                    "materials": "对应裂隙催化剂 20% + 催化崇高预兆 ×1 + 崇高石 ×1",
+                    "currency": "裂隙催化剂 20% + 催化崇高预兆 + 崇高石",
+                    "cost_ex": round(c_cat, 2),
+                    "ev_ex": ev_cat,
+                    "roi": round(ev_cat / max(1.0, c_cat), 3),
+                    "p_profit": round(p_up, 3),
+                    "p_upgrade": round(p_up, 3),
+                    "p_loss": round(1.0 - p_up, 3),
+                    "p_brick": 0.0,
+                    "downside_risk_ex": round(dd, 2),
+                    "drawdown_ratio": round(dd / max(1.0, base_v0 + c_cat), 3),
+                    "worst_case_ex": round(max(0.0, base_v0 - c_cat), 1),
+                    "top10_value_ex": round(v_up, 1),
+                    "craft_ratio": round(ev_cat / (dd + 0.5), 2),
+                    "hit_highlights": [f"打满 20% 催化剂激活催化崇高预兆，[{best_tag}] 命中权重放大 {lift} 倍 → 估约 {int(round(v_up))}E"],
+                    "reason": "饰品 0 毁胚跨系统联动：催化剂既直接放大已有词缀数值，又给催化崇高预兆提供权重加权！",
+                    "stop_rule": "命中 T1/T2 目标词缀即可直接收尾上架。",
+                })
+
+        # C. 满孔符文 / 灵核 / 迷雾涂油 确定性收尾套利（0 毁胚）
+        if (open_p + open_s) <= 1 and base_score >= 62.0 and not has_rune:
+            is_amu = (slot_group == "amulet")
+            c_fin = self._mat_cost("迷雾涂油(核心大点)", 14.0) if is_amu else self._mat_cost("满孔+顶配符文/灵核", 12.0)
+            fin_gain = round(base_v0 * (0.14 if is_amu else 0.12), 1)
+            ev_fin = round(fin_gain - c_fin, 1)
+            if ev_fin > 6.0:
+                lbl = "迷雾液化情感涂油核心大点 + 20% 催化剂" if is_amu else "工匠石打满孔 + 插入主流顶配符文/瓦尔灵核"
+                low_add.append({
+                    "step_id": "deterministic_finish",
+                    "step_name": f"[零风险收尾] {lbl}（提升成品卖相与溢价）",
+                    "system": "收尾套利",
+                    "risk_tier": "low",
+                    "materials": "迷雾液化情感 ×3" if is_amu else "工匠石 + 顶配符文/灵核",
+                    "currency": "迷雾涂油" if is_amu else "工匠石+符文/灵核",
+                    "cost_ex": round(c_fin, 2),
+                    "ev_ex": ev_fin,
+                    "roi": round(ev_fin / max(1.0, c_fin), 3),
+                    "p_profit": 1.0,
+                    "p_upgrade": 1.0,
+                    "p_loss": 0.0,
+                    "p_brick": 0.0,
+                    "downside_risk_ex": 0.0,
+                    "drawdown_ratio": 0.0,
+                    "worst_case_ex": round(base_v0 + ev_fin, 1),
+                    "top10_value_ex": round(base_v0 + fin_gain, 1),
+                    "craft_ratio": round(ev_fin / 0.5, 2),
+                    "hit_highlights": [f"100% 确定性增值约 +{int(round(fin_gain))}E，且大幅加快国服异步市集出货速度"],
+                    "reason": "腐化前必须完成的零毁胚收尾步骤，让裸成品立刻升级为可直接穿戴的“开箱即用”高价成品。",
+                    "stop_rule": "收尾完成后直接按推荐价挂商店页，或再评估是否高风险瓦尔冲顶。",
+                })
+
+        return low_add, high_add
+
+    @staticmethod
+    def _build_multi_step_roadmap(
+        rarity: str,
+        slot_group: str,
+        open_p: int,
+        open_s: int,
+        has_desecrated: bool,
+        best_step: dict[str, Any] | None,
+        base_v0: float,
+        is_high_risk: bool = False,
+    ) -> list[dict[str, Any]]:
+        """生成 2~3 步多阶段工艺路线树（供 8766 做装工作台展开 & F7 预告下一步）。"""
+        if not best_step:
+            return []
+        steps: list[dict[str, Any]] = [{
+            "step_no": 1,
+            "phase": "当前立刻执行",
+            "action": best_step["step_name"],
+            "materials": best_step.get("materials") or best_step.get("currency") or "",
+            "cost_ex": best_step.get("cost_ex", 0),
+            "ev_ex": best_step.get("ev_ex", 0),
+            "rule": best_step.get("stop_rule") or "执行后按 Ctrl+C → F7 自动重算下一步",
+        }]
+        sid = str(best_step.get("step_id") or "")
+        rl = rarity.lower()
+
+        if rl == "normal":
+            if "chance" not in sid:
+                steps.append({
+                    "step_no": 2, "phase": "蓝胚扩词",
+                    "action": "若出核心 T1 词缀 → 上增幅石 / 完美增幅石补第 2 词",
+                    "materials": "增幅石 / 完美增幅石 ×1", "cost_ex": 0.1, "ev_ex": 0,
+                    "rule": "没出 T1/T2 核心词直接止损换下一个白底",
+                })
+                steps.append({
+                    "step_no": 3, "phase": "蓝升黄成型",
+                    "action": "用对应强效精华 100% 写入第 3 条核心词缀（或同质化加冕预兆+富豪）",
+                    "materials": "强效精华 ×1", "cost_ex": 10.0, "ev_ex": 0,
+                    "rule": "成型 3 词高分黄胚后，按 F7 转入深渊骨/合金精加工",
+                })
+        elif rl == "magic":
+            if "aug" in sid:
+                steps.append({
+                    "step_no": 2, "phase": "蓝升黄锁定",
+                    "action": "用强效精华（100% 必出目标词）升级为 3 词高分黄胚",
+                    "materials": "对应强效精华 ×1", "cost_ex": 10.0, "ev_ex": 0,
+                    "rule": "若增幅出废词，评估残值决定低价出或直接强效精华止损",
+                })
+            steps.append({
+                "step_no": len(steps) + 1, "phase": "黄装核心补槽",
+                "action": "接入深渊骨(3选1/回响6选1)或裂隙催化+催化崇高预兆补满核心槽",
+                "materials": "遗存/远古骨 或 催化崇高预兆", "cost_ex": 25.0, "ev_ex": 0,
+                "rule": "渎灵词歪了可用「光明预兆+剥离石」0 毁胚回退重抽",
+            })
+        elif rl == "rare":
+            if "abyss" in sid or "light" in sid:
+                steps.append({
+                    "step_no": 2, "phase": "可逆保底分支",
+                    "action": "若渎灵词歪 → 用「光明预兆 + 剥离石」0 毁胚只剥渎灵重抽；若命中 → 进第 3 步",
+                    "materials": "光明预兆 + 剥离石（仅歪时用）", "cost_ex": 50.0, "ev_ex": 0,
+                    "rule": "底子价值 ≥ 150E 时循环重抽期望为正",
+                })
+            elif (open_p + open_s) >= 2 and not has_desecrated:
+                steps.append({
+                    "step_no": 2, "phase": "高阶补槽",
+                    "action": "补齐剩余空槽：优先深渊骨(3选1/回响6选1) 或 左右旋结晶预兆+维金合金替换废词",
+                    "materials": "深渊骨 / 结晶预兆+合金", "cost_ex": 35.0, "ev_ex": 0,
+                    "rule": "每步后按 F7 刷新，出高分即评估止盈",
+                })
+            if not is_high_risk and sid != "deterministic_finish":
+                steps.append({
+                    "step_no": len(steps) + 1, "phase": "零风险收尾出货",
+                    "action": "打满品质/满孔 + 插顶配符文/瓦尔灵核" + (" + 迷雾涂油" if slot_group == "amulet" else "") + " → 挂国服商店页变现",
+                    "materials": "工匠石 + 符文/灵核", "cost_ex": 12.0, "ev_ex": 0,
+                    "rule": "稳健层到此见好就收，不赌不可逆腐化",
+                })
+            elif is_high_risk and "vaal" not in sid:
+                steps.append({
+                    "step_no": len(steps) + 1, "phase": "终局冲顶（可选）",
+                    "action": "满孔满品质收尾后，视余量评估瓦尔宝珠（极品可用辛格拉发辫预览或二段献祭/双瓦）",
+                    "materials": "瓦尔宝珠 / 献祭宝珠", "cost_ex": 68.0, "ev_ex": 0,
+                    "rule": "仅对非自用主装操作，严格控制单次本金比例",
+                })
+        return steps[:3]
     def _simulate_vaal_gamble(self, base_v0: float, base_score: float) -> dict[str, Any]:
         """满配成品瓦尔宝珠腐化冲顶模型（高风险层）：22% 顶附魔/额外孔翻倍，25% 毁胚贬值 70%，53% 不变/微变。"""
         cost_ex = self._mat_cost("瓦尔宝珠", 1.5)
@@ -923,18 +1244,37 @@ class CraftEVEngine:
 
         self_info = detect_self_upgrade(item, scored, self.scorer)
 
-        # 暗金/已腐化不可常规做装（暗金仅提示瓦尔风险）
+        # 1.0 已腐化装备并非终点：可走四大献祭宝珠（升阶腐化附魔）与建筑师宝珠（50/50双瓦）高风险二段冲顶！
+        sg_init = str(scored.get("slot_group") or "armour")
         if corrupted:
+            pc_opts = self._simulate_post_corrupt_endgame(item, scored, v0, sg_init) if not (mode == "self" and is_currently_worn) else []
+            pc_opts.sort(key=lambda x: x["ev_ex"], reverse=True)
+            best_pc = pc_opts[0] if pc_opts else None
+            pc_pass = bool(best_pc and best_pc["ev_ex"] >= 15.0)
             return {
                 "ok": True,
                 "mode": mode,
                 "scored": scored,
+                "current_score": scored.get("score", 0.0),
+                "current_grade": scored.get("grade", "D"),
+                "affix_slots": {"prefix": 3, "suffix": 3, "prefixes": 3, "suffixes": 3, "max_prefix": 3, "max_suffix": 3, "open_prefix": 0, "open_suffix": 0},
                 "current_value_ex": round(v0, 1),
                 "is_craft_candidate": False,
-                "craft_badge": "",
+                "craft_badge": "🔥可二段献祭" if pc_pass else "",
                 "self_upgrade": self_info,
-                "low_risk_tier": {"available": False, "advice": "装备已腐化，无法继续加工。"},
-                "high_risk_tier": {"available": False, "advice": "装备已腐化，无高风险工艺可用。"},
+                "pivot_to_sell_alert": "",
+                "craft_vs_buy_alert": "",
+                "craft_vs_buy": {"recommend_craft": True, "note": ""},
+                "low_risk_tier": {"available": False, "options": [], "roadmap": [], "advice": "装备已腐化，无低风险常规工艺（建议直接按成品挂商店页）。"},
+                "high_risk_tier": (
+                    {
+                        "available": True, "best": best_pc, "options": pc_opts, "roadmap": self._build_multi_step_roadmap("corrupted", sg_init, 0, 0, False, best_pc, v0, True),
+                        "stop_loss": best_pc.get("stop_rule", ""),
+                        "advice": f"可选 1.0 腐化二段冲顶【{best_pc['step_name']}】（成本 {best_pc['cost_ex']}E，期望净利 +{best_pc['ev_ex']}E，⚠️ 毁胚率 {int(best_pc['p_brick']*100)}%）。",
+                    }
+                    if pc_pass and best_pc else
+                    {"available": False, "best": best_pc, "options": pc_opts, "roadmap": [], "advice": "已腐化装备当前二段献祭/双瓦期望不划算，建议直接出售成品。"}
+                ),
             }
         if rarity.lower() == "unique":
             vaal = self._simulate_vaal_gamble(v0, base_score) if v0 >= 20 else None
@@ -963,13 +1303,20 @@ class CraftEVEngine:
         existing_fams: set[str] = set()
         existing_tags: set[str] = set()
         has_desecrated = False
+        has_fractured = False
+        has_rune = False
         desecrated_mod_texts: list[str] = []
         prefix_cnt = 0
         suffix_cnt = 0
         for m in mods_ev:
             raw_t = str(m.get("text") or "")
-            if raw_t.startswith(("[符文]", "[基底]", "[附魔]")):
+            if raw_t.startswith("[符文]"):
+                has_rune = True
                 continue
+            if raw_t.startswith(("[基底]", "[附魔]")):
+                continue
+            if raw_t.startswith("[分裂]"):
+                has_fractured = True
             if raw_t.startswith("[渎灵]"):
                 has_desecrated = True
                 desecrated_mod_texts.append(raw_t)
@@ -1224,7 +1571,15 @@ class CraftEVEngine:
                 if s_whit:
                     high_candidates.append(s_whit)
 
-            # 9. 满词成品瓦尔冲顶（仅高风险层，且非当前唯一穿戴主装）
+            # 9. 1.0 锻印锁核 + 裂隙催化×催化崇高预兆 + 满孔符文/灵核/迷雾涂油收尾套利
+            l_extra, h_extra = self._simulate_forgemark_and_catalyst_and_finish(
+                item, scored, v0, mod_cat, sg, open_p, open_s, has_fractured=has_fractured, has_rune=has_rune
+            )
+            low_candidates.extend(l_extra)
+            if not (mode == "self" and is_currently_worn):
+                high_candidates.extend(h_extra)
+
+            # 10. 满词成品瓦尔冲顶（仅高风险层，且非当前唯一穿戴主装）
             if open_p == 0 and open_s == 0 and base_score >= 62 and not (mode == "self" and is_currently_worn):
                 high_candidates.append(self._simulate_vaal_gamble(v0, base_score))
 
@@ -1283,12 +1638,16 @@ class CraftEVEngine:
         elif high_pass and best_high and base_score >= 68.0:
             craft_badge = f"🔨 可冲顶 (+{int(round(best_high['ev_ex']))}E 博)"
 
+        roadmap_low = self._build_multi_step_roadmap(rarity, sg, open_p, open_s, has_desecrated, best_low if low_pass else None, v0, is_high_risk=False)
+        roadmap_high = self._build_multi_step_roadmap(rarity, sg, open_p, open_s, has_desecrated, best_high if high_pass else None, v0, is_high_risk=True)
+
         low_tier_out = (
             {
                 "available": True,
                 "best": best_low,
                 "options": low_candidates[:4],
                 "alternatives": low_candidates[1:4],
+                "roadmap": roadmap_low,
                 "stop_loss": best_low.get("stop_rule", ""),
                 "advice": f"推荐【{best_low['step_name']}】（成本 {best_low['cost_ex']}E，期望净利 +{best_low['ev_ex']}E，最大亏损封顶 {best_low['cost_ex']}E，0 毁胚风险）。",
             }
@@ -1298,6 +1657,7 @@ class CraftEVEngine:
                 "best": best_low,
                 "options": low_candidates[:3],
                 "alternatives": low_candidates[1:3],
+                "roadmap": [],
                 "stop_loss": best_low.get("stop_rule", "") if best_low else "",
                 "advice": (
                     f"当前无达标低风险稳收益工艺（最优试算 {best_low['step_name']} 期望净利 {best_low['ev_ex']}E，低于门槛），建议直接按成品上架或止损。"
@@ -1312,6 +1672,7 @@ class CraftEVEngine:
                 "best": best_high,
                 "options": high_candidates[:4],
                 "alternatives": high_candidates[1:4],
+                "roadmap": roadmap_high,
                 "stop_loss": best_high.get("stop_rule", ""),
                 "advice": (
                     f"可选冲顶【{best_high['step_name']}】（成本 {best_high['cost_ex']}E，期望净利 +{best_high['ev_ex']}E，"
@@ -1324,6 +1685,7 @@ class CraftEVEngine:
                 "best": best_high,
                 "options": high_candidates[:3],
                 "alternatives": high_candidates[1:3],
+                "roadmap": [],
                 "stop_loss": best_high.get("stop_rule", "") if best_high else "",
                 "advice": (
                     f"⚠️ 当前不建议搏高风险工艺（{best_high['step_name']} 期望净利 {best_high['ev_ex']}E / 冲顶倍数不足，属亏钱盲赌），请走稳健层或见好就收！"
