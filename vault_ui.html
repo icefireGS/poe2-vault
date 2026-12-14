@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PoE2 Vault · 瓦尔克拉斯鉴宝阁 (P2V)</title>
+<style>
+  :root {
+    --bg: #0c0e13;
+    --bg2: #131722;
+    --card: #171c28;
+    --card-hi: #1d2434;
+    --border: #2a3245;
+    --gold: #d9b166;
+    --gold-bright: #f2cf84;
+    --gold-dim: rgba(217, 177, 102, 0.16);
+    --text: #e6ebf5;
+    --muted: #8f9bb3;
+    --emerald: #34d399;
+    --cyan: #38bdf8;
+    --amber: #f59e0b;
+    --crimson: #f87171;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top right, #1b1710 0%, var(--bg) 42%);
+    color: var(--text);
+    font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 22px;
+    background: rgba(16, 19, 28, 0.94);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    backdrop-filter: blur(8px);
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-logo {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, #d9b166, #8f6425);
+    display: flex; align-items: center; justify-content: center;
+    color: #0c0e13; font-weight: 900; font-size: 15px;
+    box-shadow: 0 0 18px rgba(217,177,102,0.28);
+  }
+  .brand h1 { margin: 0; font-size: 16px; color: var(--gold-bright); letter-spacing: 0.4px; }
+  .brand small { color: var(--muted); font-size: 12px; display: block; }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill {
+    padding: 4px 10px; border-radius: 999px; font-size: 12px;
+    background: var(--card-hi); border: 1px solid var(--border); color: var(--text);
+  }
+  .pill.gold { border-color: rgba(217,177,102,0.45); color: var(--gold-bright); background: var(--gold-dim); }
+  .pill.cyan { border-color: rgba(56,189,248,0.4); color: var(--cyan); background: rgba(56,189,248,0.1); }
+  .pill a { color: inherit; text-decoration: none; font-weight: 600; }
+
+  nav.tabs {
+    display: flex; gap: 6px; padding: 10px 22px 0;
+    border-bottom: 1px solid var(--border);
+    background: rgba(14, 17, 25, 0.8);
+    overflow-x: auto;
+  }
+  .tab-btn {
+    background: transparent; border: 1px solid transparent; border-bottom: none;
+    color: var(--muted); padding: 9px 16px; cursor: pointer;
+    border-radius: 8px 8px 0 0; font-size: 13.5px; font-weight: 600;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .tab-btn.active {
+    color: var(--gold-bright); background: var(--card);
+    border-color: var(--border); border-top: 2px solid var(--gold);
+  }
+
+  main { max-width: 1460px; margin: 0 auto; padding: 18px 22px 48px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+  .grid-even { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1024px) { .grid-2, .grid-even { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.28);
+  }
+  .card h2, .card h3 {
+    margin: 0 0 12px; font-size: 15px; color: var(--gold-bright);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--card-hi); color: var(--text);
+    padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+    transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+  .btn.primary {
+    background: linear-gradient(135deg, #d9b166, #b8893a); color: #0c0e13; border-color: #e4c17a;
+  }
+  .btn.primary:hover { filter: brightness(1.08); color: #0c0e13; }
+  .btn.cyan { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.45); color: var(--cyan); }
+  .btn.emerald { background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.45); color: var(--emerald); }
+  .btn.amber { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: var(--amber); }
+  .btn.sm { padding: 4px 10px; font-size: 12px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  textarea, input[type="text"], input[type="password"], input[type="number"], select {
+    width: 100%; background: #0e121a; border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 13px;
+  }
+  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--gold); }
+
+  .stat-bar { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .stat-chip {
+    background: #10141e; border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px 12px; min-width: 96px; flex: 1;
+  }
+  .stat-chip .lbl { font-size: 11.5px; color: var(--muted); }
+  .stat-chip .val { font-size: 18px; font-weight: 800; margin-top: 2px; }
+
+  .item-list { display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow-y: auto; padding-right: 4px; }
+  .item-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 9px; background: #111622;
+    border: 1px solid var(--border); cursor: pointer; transition: border-color 0.15s;
+  }
+  .item-row:hover { border-color: var(--gold); background: #161d2d; }
+  .item-row.verdict-craft { border-left: 3px solid var(--cyan); }
+  .item-row.verdict-sell { border-left: 3px solid var(--gold); }
+  .item-row.verdict-junk { border-left: 3px solid #4b5563; opacity: 0.78; }
+
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700;
+  }
+  .b-splus { background: rgba(245,158,11,0.22); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
+  .b-s { background: rgba(192,132,252,0.2); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.45); }
+  .b-a { background: rgba(56,189,248,0.18); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.45); }
+  .b-b { background: rgba(52,211,153,0.16); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.4); }
+  .b-cd { background: rgba(107,114,128,0.2); color: #9ca3af; border: 1px solid rgba(107,114,128,0.4); }
+  .b-self { background: rgba(52,211,153,0.22); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.55); }
+  .b-craft { background: rgba(56,189,248,0.22); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.55); }
+
+  .mod-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  .mod-table th, .mod-table td { padding: 6px 8px; border-bottom: 1px solid #222939; text-align: left; }
+  .mod-table th { color: var(--muted); font-weight: 600; }
+
+  .mode-switch {
+    display: inline-flex; background: #0e121a; border: 1px solid var(--border);
+    border-radius: 10px; padding: 3px; gap: 4px;
+  }
+  .mode-switch button {
+    border: none; background: transparent; color: var(--muted); padding: 7px 14px;
+    border-radius: 7px; cursor: pointer; font-weight: 700; font-size: 13px;
+  }
+  .mode-switch button.active-profit { background: rgba(217,177,102,0.22); color: var(--gold-bright); }
+  .mode-switch button.active-self { background: rgba(52,211,153,0.22); color: var(--emerald); }
+
+  .tier-card { border-radius: 11px; padding: 15px; border: 1px solid var(--border); background: #111622; }
+  .tier-low { border-color: rgba(52,211,153,0.45); background: linear-gradient(180deg, rgba(52,211,153,0.08), #111622 55%); }
+  .tier-high { border-color: rgba(245,158,11,0.45); background: linear-gradient(180deg, rgba(245,158,11,0.09), #111622 55%); }
+
+  .alert-banner {
+    padding: 10px 12px; border-radius: 9px; font-size: 13px; margin: 10px 0;
+    border: 1px solid rgba(245,158,11,0.45); background: rgba(245,158,11,0.12); color: #fde68a;
+  }
+  .alert-banner.good { border-color: rgba(52,211,153,0.45); background: rgba(52,211,153,0.12); color: #a7f3d0; }
+  .alert-banner.bad { border-color: rgba(248,113,113,0.45); background: rgba(248,113,113,0.12); color: #fecaca; }
+
+  .fresh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 10px; }
+  .fresh-item {
+    background: #101520; border: 1px solid var(--border); border-radius: 9px; padding: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .dot.ok { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+  .dot.stale { background: var(--crimson); box-shadow: 0 0 8px var(--crimson); }
+
+  .chat-box {
+    height: 360px; overflow-y: auto; background: #0e121a; border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .msg { padding: 9px 12px; border-radius: 9px; max-width: 92%; white-space: pre-wrap; font-size: 13px; }
+  .msg.user { align-self: flex-end; background: rgba(217,177,102,0.18); border: 1px solid rgba(217,177,102,0.38); }
+  .msg.ai { align-self: flex-start; background: #161c2a; border: 1px solid var(--border); }
+
+  .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (max-width: 768px) { .form-grid { grid-template-columns: 1fr; } }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 99;
+    background: #1c2436; border: 1px solid var(--gold); color: var(--gold-bright);
+    padding: 10px 16px; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    display: none; font-size: 13px; max-width: 420px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">P2V</div>
+    <div>
+      <h1>PoE2 Vault · 瓦尔克拉斯鉴宝阁</h1>
+      <small id="hdr-sub">国服 1.0 瓦尔克拉斯征服者 · 数学打分 × 离线 Craft-EV × 3天懒保鲜</small>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="pill cyan" id="hdr-char">角色读取中...</span>
+    <span class="pill">快捷键：<b>F6</b>单鉴 · <b>F7</b>做装 · <b>F8</b>扫3仓 · <b>F12</b>切页</span>
+    <span class="pill gold"><a id="hdr-p2f" href="http://127.0.0.1:8765/" target="_blank">↗ 打开 P2F 构筑台 (8765)</a></span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('appraise')">⚖️ 鉴宝工作台</button>
+  <button class="tab-btn" onclick="switchTab('craft')">⚒️ 做装工作台 (卖货/自用)</button>
+  <button class="tab-btn" onclick="switchTab('intel')">📊 行情打分库 (3天保鲜)</button>
+  <button class="tab-btn" onclick="switchTab('agent')">🤖 多专家 Agent & 实战账本</button>
+  <button class="tab-btn" onclick="switchTab('settings')">⚙️ 设置与过滤器中心</button>
+</nav>
+
+<main>
+  <!-- TAB 1: 鉴宝工作台 -->
+  <section id="tab-appraise" class="panel active">
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>📦 3 商店页流式鉴宝（鉴宝1 / 鉴宝2 / 鉴宝3）</span>
+          <span style="display:flex;gap:8px;">
+            <button class="btn primary sm" onclick="startScan(false)">🚀 实仓扫描 (9999D)</button>
+            <button class="btn cyan sm" onclick="startScan(true)">🧪 演示 3 页流式扫仓</button>
+          </span>
+        </h2>
+        <div id="scan-status-txt" style="color:var(--muted);font-size:12.5px;margin-bottom:8px;">待机中...</div>
+        <div class="stat-bar" id="scan-stats">
+          <div class="stat-chip"><div class="lbl">总装备</div><div class="val" id="st-total">0</div></div>
+          <div class="stat-chip"><div class="lbl">总估价</div><div class="val" style="color:var(--gold-bright)" id="st-val">0 E</div></div>
+          <div class="stat-chip"><div class="lbl">🔨 可做装</div><div class="val" style="color:var(--cyan)" id="st-craft">0</div></div>
+          <div class="stat-chip"><div class="lbl">✨ 建议自用</div><div class="val" style="color:var(--emerald)" id="st-self">0</div></div>
+          <div class="stat-chip"><div class="lbl">拆/卖店</div><div class="val" style="color:#9ca3af" id="st-junk">0</div></div>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;" id="stash-tab-filters"></div>
+        <div class="item-list" id="scan-item-list">
+          <div style="color:var(--muted);text-align:center;padding:36px 0;">点击上方「演示 3 页流式扫仓」或游戏内按 <b>F8</b> 开始流式鉴宝</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>🔍 单项瞬鉴（与游戏内 F6 实时同步）</span>
+          <button class="btn sm" onclick="fillDemoClipboard()">填入测试装备</button>
+        </h2>
+        <textarea id="clip-input" rows="6" placeholder="在游戏内把鼠标移到任意装备上按 Ctrl+C，再按 F6 自动推送到此；或直接粘贴装备文本点击下方按钮..."></textarea>
+        <div style="display:flex;gap:8px;margin:10px 0;">
+          <button class="btn primary" onclick="appraiseClipboard(true)">⚖️ 立即鉴宝（含市集查价）</button>
+          <button class="btn" onclick="appraiseClipboard(false)">⚡ 离线纯数学秒评</button>
+          <button class="btn cyan" onclick="handoffCurrentClipboard()">⚒️ 直接送入做装台</button>
+        </div>
+        <div id="single-result-box" style="margin-top:12px;">
+          <div style="color:var(--muted);font-size:13px;">等待单件装备评估结果...</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 做装工作台 -->
+  <section id="tab-craft" class="panel">
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h2 style="margin:0;">⚒️ 做装工作台 · 离线权重池期望引擎 (P2V-CraftEV)</h2>
+          <div style="font-size:12.5px;color:var(--muted);margin-top:3px;">游戏内每次点完通货按 <b>Ctrl+C → F7</b>，此处自动实时刷新前后缀槽位与双层下一步建议！</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="mode-switch">
+            <button id="btn-mode-profit" class="active-profit" onclick="setCraftMode('profit')">💰 卖货做装</button>
+            <button id="btn-mode-self" onclick="setCraftMode('self')">⚔️ 自用提升做装</button>
+          </div>
+          <button class="btn sm" onclick="resetCraftSession()">清空步骤</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="craft-empty" class="card" style="text-align:center;padding:44px 20px;color:var(--muted);">
+      当前做装台为空。请在「鉴宝工作台」点击任意装备的 <b>🔨 送入做装台</b>，或在游戏内按 <b>Ctrl+C → F7</b> 立即交接装备！
+    </div>
+
+    <div id="craft-body" style="display:none;">
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card">
+          <h3 id="craft-item-title">-</h3>
+          <div id="craft-meta" style="font-size:13px;color:var(--muted);margin-bottom:8px;"></div>
+          <div id="craft-banners"></div>
+          <div id="craft-mods-list" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <h3>📈 F7 做装操作时间线 & 实时分值走势</h3>
+          <div id="craft-history" style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:12px;"></div>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="craft-chat-in" placeholder="向 1.0 做装工艺大师追问（自动附带当前装备状态，如：下一步用什么预兆最稳？）" />
+            <button class="btn primary sm" onclick="askCraftAgent()">询问大师</button>
+          </div>
+          <div id="craft-chat-out" style="margin-top:10px;font-size:13px;white-space:pre-wrap;color:#dbe4f4;max-height:210px;overflow-y:auto;"></div>
+        </div>
+      </div>
+
+      <div class="grid-even">
+        <div class="tier-card tier-low">
+          <h3 style="color:var(--emerald);margin-top:0;">🛡️ 第一层：低风险稳收益建议</h3>
+          <div id="tier-low-body"></div>
+        </div>
+        <div class="tier-card tier-high">
+          <h3 style="color:var(--amber);margin-top:0;">🔥 第二层：高风险高收益搏顶建议</h3>
+          <div id="tier-high-body"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 行情打分库 -->
+  <section id="tab-intel" class="panel">
+    <div class="card" style="margin-bottom:16px;">
+      <h2>
+        <span>🕒 3 天按需保鲜仪表盘（仅自动更新开工涉及的过期类目）</span>
+        <span style="display:flex;gap:8px;">
+          <button class="btn emerald sm" onclick="refreshIntel(false)">🔄 仅刷新过期类目</button>
+          <button class="btn amber sm" onclick="refreshIntel(true, ['currency_rates','crafting_materials'])">💱 立即刷新通货与材料价</button>
+        </span>
+      </h2>
+      <div class="fresh-grid" id="freshness-grid"></div>
+    </div>
+
+    <div class="grid-even">
+      <div class="card">
+        <h2><span>💱 经济汇率与 1.0 做装材料基准价 (E)</span><button class="btn primary sm" onclick="saveIntelEdits()">💾 保存汇率与热度</button></h2>
+        <div class="form-grid" id="intel-eco-form"></div>
+      </div>
+      <div class="card">
+        <h2><span>🔥 各部位流派市场热度 H_a (0.85 ~ 1.45)</span></h2>
+        <div id="intel-arch-list" style="max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: 多专家 Agent & 实战账本 -->
+  <section id="tab-agent" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>🤖 P2V 多专家 Agent 对话室</span>
+          <select id="agent-mode" style="width:auto;">
+            <option value="auto">智能自动路由</option>
+            <option value="appraiser">⚖️ 首席鉴宝师</option>
+            <option value="crafter">⚒️ 1.0 做装工艺大师</option>
+            <option value="market">📊 行情与权重专家</option>
+            <option value="filter">🎯 过滤器策略师</option>
+          </select>
+        </h2>
+        <div class="chat-box" id="agent-chat-box">
+          <div class="msg ai">你好！我是 PoE2 Vault (P2V) 多专家 Agent。你可以直接粘贴装备让我估价/指导做装，也可以让我用自然语言微调行情热度（如“把弓流派热度调到 1.38”）、刷新通货汇率或生成 PoE2 1.0 过滤器。</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <textarea id="agent-input" rows="2" placeholder="输入问题或直接粘贴游戏内装备文本（Ctrl+Enter 发送）..."></textarea>
+          <button class="btn primary" onclick="sendAgentChat()" style="min-width:92px;">发送</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>📒 实战查价校准账本 (calibration_log)</span>
+          <button class="btn cyan sm" onclick="runCalibration()">📐 执行回归自校准</button>
+        </h2>
+        <div id="ledger-summary" style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">每次联机实查价都会自动沉淀记录，满 5 条即可一键微调流派热度，越用越准。</div>
+        <div style="max-height:410px;overflow-y:auto;">
+          <table class="mod-table">
+            <thead><tr><th>时间</th><th>装备</th><th>P2V分</th><th>离线估价</th><th>市集实价</th></tr></thead>
+            <tbody id="ledger-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: 设置与过滤器中心 -->
+  <section id="tab-settings" class="panel">
+    <div class="grid-even">
+      <div class="card">
+        <h2>
+          <span>⚙️ 国服市集与 DeepSeek API 配置</span>
+          <span style="display:flex;gap:8px;">
+            <button class="btn cyan sm" onclick="testTradeConn()">🌐 测试国服连接</button>
+            <button class="btn primary sm" onclick="saveSettings()">💾 保存配置</button>
+          </span>
+        </h2>
+        <div class="form-grid">
+          <div class="field"><label>国服赛季</label><input type="text" id="cfg-league" /></div>
+          <div class="field"><label>国服账号名（带 #数字）</label><input type="text" id="cfg-account" /></div>
+          <div class="field"><label>鉴宝商店页名称（逗号分隔）</label><input type="text" id="cfg-stash" /></div>
+          <div class="field"><label>哨兵标记价（神圣石 D）</label><input type="number" id="cfg-sentinel" /></div>
+          <div class="field" style="grid-column:span 2;">
+            <label>国服市集 Cookie <span id="cfg-cookie-state" style="color:var(--emerald)"></span></label>
+            <input type="password" id="cfg-cookie" placeholder="留空表示保持当前已存 Cookie 不变" />
+          </div>
+          <div class="field"><label>LLM 接口地址</label><input type="text" id="cfg-llm-url" /></div>
+          <div class="field"><label>模型名称</label><input type="text" id="cfg-llm-model" /></div>
+          <div class="field" style="grid-column:span 2;">
+            <label>DeepSeek / OpenAI API Key <span id="cfg-key-state" style="color:var(--emerald)"></span></label>
+            <input type="password" id="cfg-llm-key" placeholder="留空表示保持当前已存 API Key 不变" />
+          </div>
+          <div class="field"><label>拆解/卖店阈值 (崇高石 E)</label><input type="number" id="cfg-vendor-th" /></div>
+          <div class="field"><label>行情保鲜周期 (小时)</label><input type="number" id="cfg-ttl" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>🎯 行情驱动过滤器中心（不无脑屏蔽白蓝底子）</span>
+          <button class="btn emerald sm" onclick="generateFilter()">✨ 一键生成 PoE2 1.0 过滤器</button>
+        </h2>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="field">
+            <label>严格度模式</label>
+            <select id="flt-strictness">
+              <option value="semi-strict">Semi-Strict（推荐：弱化低级白蓝，保护高物等优质底子）</option>
+              <option value="strict">Strict（隐藏低物等杂牌，仅留 T0/T1 高物等底子与通货）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>保护优质白蓝底子最低物等 (ilvl)</label>
+            <input type="number" id="flt-ilvl" value="81" min="65" max="84" />
+          </div>
+        </div>
+        <div id="filter-rules-box" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+          <div style="color:var(--muted);font-size:13px;">点击右上角「一键生成」后，将直接写入 <code>Documents\My Games\Path of Exile 2\poe2_vault_auto.filter</code>，在游戏设置中即可选用！</div>
+        </div>
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);">
+          <b>游戏内悬浮窗快捷键一览（需启动桌面鉴宝悬浮窗）：</b><br/>
+          • <code>F6</code>：单件瞬鉴（鼠标悬停装备 <code>Ctrl+C</code> 后按 <code>F6</code>，不走整仓）<br/>
+          • <code>F7</code>：做装交接/刷新（悬停 <code>🔨</code> 水印按 <code>F7</code>，或点完通货 <code>Ctrl+C → F7</code>）<br/>
+          • <code>F8</code>：扫描 <code>鉴宝1 / 鉴宝2 / 鉴宝3</code> 三个商店页（<code>Alt+F8</code> 演示模式）<br/>
+          • <code>F9</code> 显隐水印 · <code>F10</code> 校准格子 · <code>F11</code> 恢复水印 · <code>F12</code> 切换商店页水印
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let CURRENT_SCAN = { results: [], summary: null };
+let ACTIVE_TAB_FILTER = "ALL";
+let CRAFT_STATE = null;
+let INTEL_DATA = null;
+let CHAT_HISTORY = [];
+let LAST_CRAFT_TS = "";
+let LAST_SINGLE_TS = "";
+
+function showToast(msg, ms = 3200) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { t.style.display = "none"; }, ms);
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function gradeBadge(g) {
+  const cls = g === "S+" ? "b-splus" : g === "S" ? "b-s" : g === "A" ? "b-a" : g === "B" ? "b-b" : "b-cd";
+  return `<span class="badge ${cls}">${esc(g || "D")}</span>`;
+}
+
+function switchTab(id) {
+  document.querySelectorAll(".tab-btn").forEach((b, i) => {
+    const names = ["appraise", "craft", "intel", "agent", "settings"];
+    b.classList.toggle("active", names[i] === id);
+  });
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("tab-" + id).classList.add("active");
+  if (id === "intel") loadIntel();
+  if (id === "agent") loadLedger();
+  if (id === "settings") loadConfig();
+  if (id === "craft") pollCraftState(true);
+}
+
+async function api(path, body = null) {
+  const opts = body !== null
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    : { method: "GET" };
+  const r = await fetch(path, opts);
+  return await r.json();
+}
+
+async function initApp() {
+  try {
+    const p = await api("/api/ping");
+    if (p.ok) {
+      document.getElementById("hdr-sub").textContent = `国服 1.0 ${p.league || "瓦尔克拉斯征服者"} · ${p.tier_tables} 词缀阶梯表 · ${p.bases_count} 基底库`;
+      if (p.p2f_url) document.getElementById("hdr-p2f").href = p.p2f_url;
+      document.getElementById("hdr-char").textContent = p.character
+        ? `⚔️ 已联动国服角色: ${p.character.name} Lv.${p.character.level || "?"}`
+        : "未绑定国服角色（可在 P2F 同步）";
+    }
+  } catch (e) {}
+  await pollScanStatus();
+  await pollCraftState(false);
+  await loadConfig();
+  setInterval(backgroundSync, 2200);
+}
+
+async function backgroundSync() {
+  try {
+    const cs = await api("/api/craft_state");
+    if (cs.ok && cs.updated_at && cs.updated_at !== LAST_CRAFT_TS) {
+      LAST_CRAFT_TS = cs.updated_at;
+      CRAFT_STATE = cs;
+      renderCraftState();
+    }
+    const ls = await api("/api/latest_single");
+    if (ls.ok && ls.result && ls.result.ts && ls.result.ts !== LAST_SINGLE_TS) {
+      LAST_SINGLE_TS = ls.result.ts;
+      renderSingleResult(ls.result);
+    }
+    if (CURRENT_SCAN.running) {
+      await pollScanStatus();
+    }
+  } catch (e) {}
+}
+
+async function startScan(demo) {
+  const r = await api("/api/scan_stash", { demo });
+  if (!r.ok) return showToast("启动扫仓失败: " + (r.error || ""));
+  showToast(demo ? "已启动 3 商店页流式演示扫仓..." : "已启动国服 3 商店页流式鉴宝...");
+  CURRENT_SCAN.running = true;
+  await pollScanStatus();
+}
+
+async function pollScanStatus() {
+  const s = await api("/api/scan_status");
+  if (!s.ok) return;
+  CURRENT_SCAN = s;
+  document.getElementById("scan-status-txt").textContent = s.error ? `❌ ${s.error}` : (s.status_text || "");
+  const res = s.results || [];
+  const totalEx = res.reduce((acc, x) => acc + (Number(x.estimated_ex) || 0), 0);
+  const divRate = (s.init && s.init.div_rate) || 120;
+  document.getElementById("st-total").textContent = res.length;
+  document.getElementById("st-val").textContent = totalEx >= divRate ? `${(totalEx / divRate).toFixed(1)} D` : `${Math.round(totalEx)} E`;
+  document.getElementById("st-craft").textContent = res.filter(x => x.verdict === "craft").length;
+  document.getElementById("st-self").textContent = res.filter(x => x.self_upgrade && x.self_upgrade.is_self_upgrade).length;
+  document.getElementById("st-junk").textContent = res.filter(x => x.verdict === "junk").length;
+
+  const tabs = [...new Set(res.map(x => x.stash_name).filter(Boolean))];
+  const tf = document.getElementById("stash-tab-filters");
+  tf.innerHTML = ["ALL", ...tabs].map(t =>
+    `<button class="btn sm ${ACTIVE_TAB_FILTER === t ? "primary" : ""}" onclick="setStashFilter('${esc(t)}')">${t === "ALL" ? "全部页签 (" + res.length + ")" : esc(t)}</button>`
+  ).join("");
+
+  renderScanList();
+}
+
+function setStashFilter(t) {
+  ACTIVE_TAB_FILTER = t;
+  renderScanList();
+}
+
+function renderScanList() {
+  const box = document.getElementById("scan-item-list");
+  const list = (CURRENT_SCAN.results || []).filter(x => ACTIVE_TAB_FILTER === "ALL" || x.stash_name === ACTIVE_TAB_FILTER);
+  if (!list.length) {
+    box.innerHTML = `<div style="color:var(--muted);text-align:center;padding:32px 0;">暂无扫描结果，点击上方按钮或按 F8 扫仓</div>`;
+    return;
+  }
+  box.innerHTML = list.map((r, idx) => {
+    const su = (r.self_upgrade && r.self_upgrade.is_self_upgrade) ? `<span class="badge b-self">✨ 自用提升</span>` : "";
+    const cr = r.is_craft_candidate ? `<span class="badge b-craft">🔨 可做装</span>` : "";
+    return `
+      <div class="item-row verdict-${esc(r.verdict)}" onclick="selectScannedItem(${idx})">
+        <div>
+          <div style="font-weight:700;">
+            ${gradeBadge(r.grade)}
+            <span style="margin-left:6px;">${esc(r.name || r.base_type)}</span>
+            <span style="color:var(--muted);font-size:12px;margin-left:6px;">[${esc(r.stash_name || "")} ${r.x},${r.y}]</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">
+            评分 <b>${r.score}</b> · ${esc(r.best_archetype || "-")} · ${esc(r.action)} ${cr} ${su}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="btn cyan sm" onclick="event.stopPropagation(); handoffScanned(${idx})">⚒️ 做装</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function selectScannedItem(idx) {
+  const list = (CURRENT_SCAN.results || []).filter(x => ACTIVE_TAB_FILTER === "ALL" || x.stash_name === ACTIVE_TAB_FILTER);
+  if (list[idx]) renderSingleResult(list[idx]);
+}
+
+async function handoffScanned(idx) {
+  const list = (CURRENT_SCAN.results || []).filter(x => ACTIVE_TAB_FILTER === "ALL" || x.stash_name === ACTIVE_TAB_FILTER);
+  const r = list[idx];
+  if (!r) return;
+  const st = await api("/api/craft_handoff", { item: r.item, check_freshness: true });
+  if (st.ok) {
+    CRAFT_STATE = st;
+    LAST_CRAFT_TS = st.updated_at;
+    renderCraftState();
+    switchTab("craft");
+    showToast(`已将「${r.name}」送入做装工作台！`);
+  }
+}
+
+function fillDemoClipboard() {
+  document.getElementById("clip-input").value = `物品类别: 弓
+稀 有 度: 稀有
+暴风之弦
+双弦弓
+--------
+物品等级: 82
+--------
+物理伤害提高 172%
+附加 32 - 58 物理伤害
+所有投射物技能等级 +4`;
+}
+
+async function appraiseClipboard(live) {
+  const txt = document.getElementById("clip-input").value.trim();
+  if (!txt) return showToast("请先粘贴装备文本！");
+  showToast(live ? "正在打分并查询国服市集..." : "正在离线数学评分...");
+  const r = await api("/api/appraise_clipboard", { clipboard_text: txt, live_price: live });
+  if (!r.ok) return showToast("❌ " + (r.error || "解析失败"));
+  LAST_SINGLE_TS = r.ts;
+  renderSingleResult(r);
+}
+
+async function handoffCurrentClipboard() {
+  const txt = document.getElementById("clip-input").value.trim();
+  if (!txt) return showToast("请先粘贴装备文本！");
+  const st = await api("/api/craft_handoff", { clipboard_text: txt, check_freshness: true });
+  if (!st.ok) return showToast("❌ " + (st.error || "送入失败"));
+  CRAFT_STATE = st;
+  LAST_CRAFT_TS = st.updated_at;
+  renderCraftState();
+  switchTab("craft");
+  showToast("已送入做装工作台！");
+}
+
+function renderSingleResult(r) {
+  const box = document.getElementById("single-result-box");
+  const mods = (r.breakdown && r.breakdown.mod_evaluations) || [];
+  const su = r.self_upgrade || {};
+  const suHtml = su.is_self_upgrade
+    ? `<div class="alert-banner good">✨ <b>自用提升提醒</b>：${esc(su.reason || "高于你当前国服角色该部位穿戴装备！")}</div>` : "";
+  const freshHtml = r.freshness_note ? `<div style="font-size:12px;color:var(--cyan);margin-bottom:6px;">🔄 ${esc(r.freshness_note)}</div>` : "";
+  const tradeLink = r.trade_url ? `<a href="${esc(r.trade_url)}" target="_blank" style="color:var(--cyan);margin-left:8px;font-size:12px;">↗ 查看国服市集原单</a>` : "";
+  window._lastSingleItemObj = r.item;
+
+  box.innerHTML = `
+    <div style="background:#101520;border:1px solid var(--border);border-radius:10px;padding:13px;">
+      ${freshHtml}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <span style="font-size:16px;font-weight:800;color:var(--gold-bright);">${esc(r.name || (r.item && r.item.display_name))}</span>
+          <span style="margin-left:8px;">${gradeBadge(r.grade)}</span>
+        </div>
+        <div style="font-size:20px;font-weight:900;color:var(--gold-bright);">${r.score} <span style="font-size:12px;color:var(--muted)">/ 100</span></div>
+      </div>
+      <div style="font-size:13px;margin:8px 0;">
+        <b>决策建议：</b><span style="color:var(--cyan);font-weight:700;">${esc(r.action)}</span>
+        <span style="color:var(--muted);margin-left:8px;">(${esc(r.reason)})</span>${tradeLink}
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);">匹配流派：${esc(r.best_archetype || "-")} | 估值：${r.estimated_ex} E (${r.value_div} D) | 样本：${r.sample_count || 0} 条</div>
+      ${suHtml}
+      <table class="mod-table">
+        <thead><tr><th>词缀</th><th>前后缀</th><th>T 阶</th><th>效用</th></tr></thead>
+        <tbody>
+          ${mods.map(m => `<tr><td>${esc(m.text)}</td><td>${esc(m.affix_type || "-")}</td><td style="color:var(--gold-bright);font-weight:700;">${esc(m.tier || "-")}</td><td>${Math.round((m.u_score || 0) * 100)}%</td></tr>`).join("")}
+        </tbody>
+      </table>
+      <div style="margin-top:10px;display:flex;gap:8px;">
+        <button class="btn cyan sm" onclick="handoffLastSingle()">⚒️ 送入做装工作台（看双模式双层方案）</button>
+      </div>
+    </div>`;
+}
+
+async function handoffLastSingle() {
+  if (!window._lastSingleItemObj) return;
+  const st = await api("/api/craft_handoff", { item: window._lastSingleItemObj, check_freshness: true });
+  if (st.ok) {
+    CRAFT_STATE = st;
+    LAST_CRAFT_TS = st.updated_at;
+    renderCraftState();
+    switchTab("craft");
+  }
+}
+
+async function pollCraftState(forceRender = false) {
+  const st = await api("/api/craft_state");
+  if (st.ok) {
+    CRAFT_STATE = st;
+    LAST_CRAFT_TS = st.updated_at || "";
+    if (forceRender || st.active_item) renderCraftState();
+  }
+}
+
+async function setCraftMode(mode) {
+  const st = await api("/api/craft_mode", { mode });
+  if (st.ok) {
+    CRAFT_STATE = st;
+    renderCraftState();
+  }
+}
+
+async function resetCraftSession() {
+  await api("/api/craft_reset", {});
+  CRAFT_STATE = null;
+  document.getElementById("craft-empty").style.display = "block";
+  document.getElementById("craft-body").style.display = "none";
+}
+
+function renderCraftState() {
+  if (!CRAFT_STATE || !CRAFT_STATE.active_item) {
+    document.getElementById("craft-empty").style.display = "block";
+    document.getElementById("craft-body").style.display = "none";
+    return;
+  }
+  document.getElementById("craft-empty").style.display = "none";
+  document.getElementById("craft-body").style.display = "block";
+
+  const mode = CRAFT_STATE.mode || "profit";
+  document.getElementById("btn-mode-profit").className = mode === "profit" ? "active-profit" : "";
+  document.getElementById("btn-mode-self").className = mode === "self" ? "active-self" : "";
+
+  const ev = mode === "self" ? CRAFT_STATE.self_eval : CRAFT_STATE.profit_eval;
+  const it = CRAFT_STATE.active_item;
+  const slots = (ev && ev.affix_slots) || {};
+
+  document.getElementById("craft-item-title").innerHTML = `${esc(it.display_name || it.name)} ${gradeBadge(ev.current_grade)} <span style="font-size:13px;color:var(--muted)">ilvl ${it.ilvl || "?"} · 现分 ${ev.current_score}</span>`;
+  document.getElementById("craft-meta").innerHTML = `前缀 <b>${slots.prefixes || 0}/${slots.max_prefix || 3}</b>（空 ${slots.open_prefix || 0}） · 后缀 <b>${slots.suffixes || 0}/${slots.max_suffix || 3}</b>（空 ${slots.open_suffix || 0}） · 当前估价 <b>${ev.current_value_ex} E</b> · 模式：<b>${mode === "self" ? "⚔️ 自用提升做装" : "💰 卖货做装"}</b>`;
+
+  let banners = "";
+  if (CRAFT_STATE.freshness_note) banners += `<div class="alert-banner good">🔄 ${esc(CRAFT_STATE.freshness_note)}</div>`;
+  if (ev.pivot_to_sell_alert) banners += `<div class="alert-banner">💡 <b>做歪转卖止盈提醒</b>：${esc(ev.pivot_to_sell_alert)}</div>`;
+  if (ev.craft_vs_buy && ev.craft_vs_buy.note) {
+    const good = ev.craft_vs_buy.recommend_craft;
+    banners += `<div class="alert-banner ${good ? "good" : "bad"}">⚖️ <b>自做 vs 直买比价</b>：${esc(ev.craft_vs_buy.note)}</div>`;
+  }
+  if (ev.self_upgrade && ev.self_upgrade.reason) {
+    banners += `<div class="alert-banner ${ev.self_upgrade.is_self_upgrade ? "good" : ""}">⚔️ <b>国服角色穿戴对比</b>：${esc(ev.self_upgrade.reason)}</div>`;
+  }
+  document.getElementById("craft-banners").innerHTML = banners;
+
+  document.getElementById("craft-mods-list").innerHTML = (it.mods || []).map(m => `<div style="font-size:12.5px;padding:3px 8px;background:#0e121a;border-radius:6px;margin-bottom:4px;">• ${esc(m)}</div>`).join("");
+
+  const renderTier = (t, isHigh) => {
+    if (!t || !t.best) {
+      return `<div class="alert-banner ${isHigh ? "bad" : ""}">${esc((t && t.advice) || "当前无正期望操作，建议直接止损停手。")}</div>`;
+    }
+    const b = t.best;
+    const allOpts = (t.options || []).map(o => `
+      <div style="padding:9px 10px;background:#0d111a;border:1px solid var(--border);border-radius:8px;margin-top:8px;font-size:12.5px;">
+        <div style="font-weight:700;color:${isHigh ? "var(--amber)" : "var(--emerald)"}">${esc(o.step_name)}</div>
+        <div style="color:var(--muted);margin:3px 0;">消耗：<b>${esc(o.currency)}</b>（约 ${o.cost_ex} E） · 数学期望 EV：<b>${o.ev_ex >= 0 ? "+" : ""}${o.ev_ex} E</b> · 命中提升率：${Math.round((o.p_upgrade || 0)*100)}% · 炸装率：${Math.round((o.p_brick || 0)*100)}%</div>
+        <div>${esc(o.reason || "")}</div>
+      </div>`).join("");
+    return `
+      <div style="font-size:13.5px;font-weight:600;margin-bottom:8px;">${esc(t.advice || "")}</div>
+      ${t.stop_loss ? `<div style="font-size:12.5px;color:#fda4af;margin-bottom:8px;">🛑 止损线：${esc(t.stop_loss)}</div>` : ""}
+      ${allOpts}`;
+  };
+
+  document.getElementById("tier-low-body").innerHTML = renderTier(ev.low_risk_tier, false);
+  document.getElementById("tier-high-body").innerHTML = renderTier(ev.high_risk_tier, true);
+
+  const hist = CRAFT_STATE.history || [];
+  document.getElementById("craft-history").innerHTML = hist.slice().reverse().map(h =>
+    `<div style="font-size:12.5px;padding:6px 9px;background:#0e121a;border-radius:7px;border:1px solid var(--border);display:flex;justify-content:space-between;">
+      <span><b>#${h.step}</b> [${esc(h.ts)}] ${esc(h.name)} (${h.mods_count} 词缀)</span>
+      <span style="color:var(--gold-bright);font-weight:700;">${h.score} 分 (${esc(h.grade)})</span>
+    </div>`
+  ).join("");
+}
+
+async function askCraftAgent() {
+  const q = document.getElementById("craft-chat-in").value.trim();
+  if (!q) return;
+  const out = document.getElementById("craft-chat-out");
+  out.textContent = "⏳ 1.0 做装工艺大师正在结合预兆知识库与当前装备分析...";
+  const r = await api("/api/chat", { message: q, mode: "crafter", attach_craft_item: true });
+  out.textContent = r.ok ? r.reply : ("❌ " + (r.error || "请求失败"));
+}
+
+async function loadIntel() {
+  const r = await api("/api/intel");
+  if (!r.ok) return;
+  INTEL_DATA = r.intel;
+  const fr = r.freshness.categories || {};
+  document.getElementById("freshness-grid").innerHTML = Object.entries(fr).map(([k, v]) => `
+    <div class="fresh-item">
+      <div>
+        <div style="font-weight:700;font-size:13px;"><span class="dot ${v.stale ? "stale" : "ok"}"></span>${esc(k)}</div>
+        <div style="font-size:11.5px;color:var(--muted);">${v.age_hours} 小时前更新</div>
+      </div>
+      <span class="badge ${v.stale ? "b-cd" : "b-b"}">${v.stale ? "需刷新" : "保鲜"}</span>
+    </div>`).join("");
+
+  const eco = INTEL_DATA.economy || {};
+  const mats = INTEL_DATA.crafting_materials_ex || {};
+  const ecoFields = [
+    ["eco:divine_to_exalted", "神圣石 (1D = ?E)", eco.divine_to_exalted],
+    ["eco:chaos_to_exalted", "混沌石 (E)", eco.chaos_to_exalted],
+    ["eco:annul_to_exalted", "剥离石 (E)", eco.annul_to_exalted],
+    ["eco:vaal_to_exalted", "瓦尔宝珠 (E)", eco.vaal_to_exalted],
+    ...Object.entries(mats).slice(0, 8).map(([k, v]) => ["mat:" + k, k + " (E)", v]),
+  ];
+  document.getElementById("intel-eco-form").innerHTML = ecoFields.map(([id, lbl, val]) => `
+    <div class="field"><label>${esc(lbl)}</label><input type="number" step="0.1" data-intel-key="${esc(id)}" value="${val ?? 1}" /></div>
+  `).join("");
+
+  const archRows = [];
+  for (const [sg, arr] of Object.entries(INTEL_DATA.slot_archetypes || {})) {
+    for (const a of arr) {
+      archRows.push(`
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;background:#101520;border-radius:8px;border:1px solid var(--border);">
+          <div>
+            <div style="font-weight:700;font-size:13px;">${esc(a.name)}</div>
+            <div style="font-size:11.5px;color:var(--muted);">${esc(sg)} · <code>${esc(a.id)}</code></div>
+          </div>
+          <input type="number" step="0.05" min="0.8" max="1.6" style="width:86px;" data-arch-id="${esc(a.id)}" value="${a.heat ?? 1.15}" />
+        </div>`);
+    }
+  }
+  document.getElementById("intel-arch-list").innerHTML = archRows.join("");
+}
+
+async function refreshIntel(force, cats = null) {
+  showToast("正在连接国服市集执行保鲜刷新...");
+  const r = await api("/api/intel/refresh", { force, categories: cats });
+  showToast(r.ok ? (r.message || "刷新完成") : ("⚠️ " + (r.error || "刷新失败")), 4500);
+  await loadIntel();
+}
+
+async function saveIntelEdits() {
+  const economy = {}, crafting_materials_ex = {}, archetype_heats = {};
+  document.querySelectorAll("[data-intel-key]").forEach(el => {
+    const k = el.dataset.intelKey;
+    const v = parseFloat(el.value);
+    if (isNaN(v)) return;
+    if (k.startsWith("eco:")) economy[k.slice(4)] = v;
+    if (k.startsWith("mat:")) crafting_materials_ex[k.slice(4)] = v;
+  });
+  document.querySelectorAll("[data-arch-id]").forEach(el => {
+    const v = parseFloat(el.value);
+    if (!isNaN(v)) archetype_heats[el.dataset.archId] = v;
+  });
+  const r = await api("/api/intel/save", { economy, crafting_materials_ex, archetype_heats });
+  showToast(r.ok ? r.message : ("保存失败: " + r.error));
+}
+
+async function sendAgentChat() {
+  const inp = document.getElementById("agent-input");
+  const msg = inp.value.trim();
+  if (!msg) return;
+  inp.value = "";
+  const box = document.getElementById("agent-chat-box");
+  box.innerHTML += `<div class="msg user">${esc(msg)}</div>`;
+  const thinking = document.createElement("div");
+  thinking.className = "msg ai";
+  thinking.textContent = "⏳ P2V 专家正在调用本地数学引擎与知识库分析...";
+  box.appendChild(thinking);
+  box.scrollTop = box.scrollHeight;
+
+  const mode = document.getElementById("agent-mode").value;
+  const r = await api("/api/chat", { message: msg, mode, history: CHAT_HISTORY });
+  if (r.ok) {
+    const trace = (r.tool_trace || []).map(t => `[工具:${t.tool}]`).join(" ");
+    thinking.innerHTML = `<div style="font-size:11px;color:var(--gold);margin-bottom:4px;">专家：${esc(r.expert)} ${esc(trace)}</div>${esc(r.reply)}`;
+    CHAT_HISTORY.push({ role: "user", content: msg }, { role: "assistant", content: r.reply });
+  } else {
+    thinking.textContent = "❌ " + (r.error || "对话失败");
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+document.getElementById("agent-input").addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key === "Enter") sendAgentChat();
+});
+
+async function loadLedger() {
+  const r = await api("/api/ledger");
+  if (!r.ok) return;
+  const tb = document.getElementById("ledger-tbody");
+  if (!r.entries.length) {
+    tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px;">暂无联机查价记录（使用国服市集查价后自动记录）</td></tr>`;
+    return;
+  }
+  tb.innerHTML = r.entries.map(e => `<tr><td>${esc((e.ts || "").slice(5, 16))}</td><td>${esc(e.name)}</td><td>${e.score}</td><td>${e.offline_ex}E</td><td style="color:var(--gold-bright);font-weight:700;">${e.live_ex}E</td></tr>`).join("");
+}
+
+async function runCalibration() {
+  const r = await api("/api/ledger/calibrate", {});
+  showToast(r.message || r.error || "完成", 4500);
+}
+
+async function loadConfig() {
+  const r = await api("/api/config");
+  if (!r.ok) return;
+  const c = r.config;
+  document.getElementById("cfg-league").value = c.poe_cn.league || "";
+  document.getElementById("cfg-account").value = c.poe_cn.account_name || "";
+  document.getElementById("cfg-stash").value = c.poe_cn.stash_name || "";
+  document.getElementById("cfg-sentinel").value = c.poe_cn.sentinel_price_amount || 9999;
+  document.getElementById("cfg-cookie-state").textContent = c.poe_cn.has_cookie ? `(已配置 ${c.poe_cn.cookie_masked})` : "(未配置)";
+  document.getElementById("cfg-llm-url").value = c.llm.api_url || "";
+  document.getElementById("cfg-llm-model").value = c.llm.model || "";
+  document.getElementById("cfg-key-state").textContent = c.llm.has_api_key ? `(已配置 ${c.llm.api_key_masked})` : "(未配置)";
+  document.getElementById("cfg-vendor-th").value = c.pricing.vendor_threshold_exalted ?? 5;
+  document.getElementById("cfg-ttl").value = c.pricing.freshness_ttl_hours ?? 72;
+  document.getElementById("flt-strictness").value = (c.filter && c.filter.strictness) || "semi-strict";
+  document.getElementById("flt-ilvl").value = (c.filter && c.filter.keep_ilvl_bases) || 81;
+}
+
+async function saveSettings() {
+  const patch = {
+    poe_cn: {
+      league: document.getElementById("cfg-league").value.trim(),
+      account_name: document.getElementById("cfg-account").value.trim(),
+      stash_name: document.getElementById("cfg-stash").value.trim(),
+      sentinel_price_amount: parseInt(document.getElementById("cfg-sentinel").value || "9999", 10),
+      cookie: document.getElementById("cfg-cookie").value.trim(),
+    },
+    llm: {
+      api_url: document.getElementById("cfg-llm-url").value.trim(),
+      model: document.getElementById("cfg-llm-model").value.trim(),
+      api_key: document.getElementById("cfg-llm-key").value.trim(),
+    },
+    pricing: {
+      vendor_threshold_exalted: parseFloat(document.getElementById("cfg-vendor-th").value || "5"),
+      freshness_ttl_hours: parseInt(document.getElementById("cfg-ttl").value || "72", 10),
+    },
+  };
+  const r = await api("/api/config", patch);
+  if (r.ok) {
+    document.getElementById("cfg-cookie").value = "";
+    document.getElementById("cfg-llm-key").value = "";
+    showToast("✅ 配置已保存！");
+    await loadConfig();
+  }
+}
+
+async function testTradeConn() {
+  showToast("正在直连测试国服市集...");
+  const r = await api("/api/test_trade", {});
+  showToast(r.ok ? ("✅ " + r.message) : ("❌ " + r.error), 4500);
+}
+
+async function generateFilter() {
+  const strictness = document.getElementById("flt-strictness").value;
+  const keep_ilvl_bases = parseInt(document.getElementById("flt-ilvl").value || "81", 10);
+  const r = await api("/api/filter/generate", { strictness, keep_ilvl_bases });
+  if (!r.ok) return showToast("❌ 生成失败");
+  showToast(`✅ 过滤器已写入：${r.path}`, 4500);
+  document.getElementById("filter-rules-box").innerHTML = `
+    <div class="alert-banner good">已生成并写入：<code>${esc(r.path)}</code></div>
+    ${(r.rules || []).map(x => `<div style="padding:8px 10px;background:#101520;border:1px solid var(--border);border-radius:8px;font-size:12.5px;"><b>✅ ${esc(x.name)}</b><div style="color:var(--muted);margin-top:2px;">${esc(x.action)}</div></div>`).join("")}`;
+}
+
+initApp();
+</script>
+</body>
+</html>
