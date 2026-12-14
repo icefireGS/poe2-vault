@@ -222,6 +222,7 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
         self.end_headers()
         self.wfile.write(raw)
 
@@ -245,6 +246,7 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
         self.end_headers()
 
     def do_GET(self) -> None:
@@ -526,13 +528,39 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
                 try:
                     data = APP.market.trade.request_json("GET", f"{APP.market.trade.base_url}/api/trade2/data/leagues", use_auth=False)
                     leagues = [x.get("id") for x in (data.get("result") or []) if x.get("id")]
-                    has_ck = bool(APP.market.trade.cookie)
+                    has_ck = bool(APP.market.trade.cookie and "在这里填入" not in APP.market.trade.cookie)
+                    auth_ok: bool | None = None
+                    auth_detail = "未填 Cookie（当前为离线估价模式；可用浏览器扩展 1 键同步 Cookie）"
+                    if has_ck:
+                        league_esc = urllib.parse.quote(APP.market.trade.league)
+                        try:
+                            hist = APP.market.trade.request_json(
+                                "GET",
+                                f"{APP.market.trade.base_url}/api/trade2/history/poe2/{league_esc}",
+                                use_auth=True,
+                                retries=1,
+                            )
+                            if isinstance(hist, dict) and "result" in hist:
+                                auth_ok = True
+                                auth_detail = f"登录态实测有效（已解锁 P2F 实时查价、3 页实仓扫仓、3 天行情刷新与自动成交记账，近期历史记录 {len(hist.get('result') or [])} 条）"
+                            else:
+                                auth_ok = True
+                                auth_detail = "登录态有效（已解锁实时查价与实仓扫仓）"
+                        except Exception as ae:
+                            ae_s = str(ae)
+                            if "401" in ae_s or "403" in ae_s or "鉴权失败" in ae_s:
+                                auth_ok = False
+                                auth_detail = "Cookie 已失效或未登录（HTTP 401/403），请在浏览器重新登录国服市集后再点插件「一键同步 Cookie」"
+                            else:
+                                auth_ok = None
+                                auth_detail = f"Cookie 已保存，但登录校验返回提示：{ae_s[:120]}"
                     self._send_json({
                         "ok": True,
                         "leagues": leagues[:10],
                         "current_league": APP.market.trade.league,
                         "has_cookie": has_ck,
-                        "message": f"国服市集直连成功！发现 {len(leagues)} 个赛季（Cookie {'已配置' if has_ck else '未填，仅限离线估价'}）。",
+                        "auth_ok": auth_ok,
+                        "message": f"国服市集直连成功（{len(leagues)} 个赛季）| {auth_detail}",
                     })
                 except Exception as e:
                     self._send_json({"ok": False, "error": str(e)})

@@ -142,6 +142,16 @@ def load_config() -> dict[str, Any]:
 def save_config(cfg: dict[str, Any]) -> dict[str, Any]:
     merged = _deep_merge(default_config(), cfg)
     CONFIG_PATH.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 若写入了有效的国服市集 Cookie，顺带同步一份到旧版鉴宝器配置，保证 P2V / P2F / 悬浮窗三端共享
+    ck = str((merged.get("poe_cn") or {}).get("cookie") or "").strip()
+    if ck and "在这里填入" not in ck and LEGACY_CONFIG_PATH.exists():
+        try:
+            leg = json.loads(LEGACY_CONFIG_PATH.read_text(encoding="utf-8-sig"))
+            if isinstance(leg, dict):
+                leg.setdefault("poe_cn", {})["cookie"] = ck
+                LEGACY_CONFIG_PATH.write_text(json.dumps(leg, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
     return merged
 
 
