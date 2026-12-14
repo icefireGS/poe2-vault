@@ -402,11 +402,15 @@
       </div>
       <div class="card">
         <h2><span>✅ 已成交核销记录（做装净利 + 打宝直卖明细）</span></h2>
-        <div style="max-height:380px;overflow-y:auto;">
+        <div style="max-height:240px;overflow-y:auto;">
           <table class="mod-table">
             <thead><tr><th>时间</th><th>类型</th><th>物品</th><th>实卖价</th><th>纯加工净利 / 落袋</th></tr></thead>
             <tbody id="settled-sales-tbody"></tbody>
           </table>
+        </div>
+        <div id="filtered-transfers-wrap" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:none;">
+          <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:6px;">🛡️ 已隔离的疑似通货转账 / 线下异常单（不计入利润、不污染行情库）</div>
+          <div id="filtered-transfers-box" style="display:flex;flex-direction:column;gap:5px;max-height:130px;overflow-y:auto;"></div>
         </div>
       </div>
     </div>
@@ -633,6 +637,14 @@ async function manualSettleOrder(orderId) {
   }
 }
 
+async function restoreTransfer(tradeId) {
+  const r = await api("/api/profit_ledger/restore_transfer", { trade_id: tradeId });
+  if (r.ok && r.dashboard) {
+    renderProfitLedger(r.dashboard);
+    showToast("✅ " + (r.message || "已恢复为正常成交"));
+  }
+}
+
 function renderProfitLedger(lg) {
   const s = lg.summary || {};
   document.getElementById("lk-grand").textContent = `${s.grand_cash_gain_div || 0} D (${s.grand_cash_gain_ex || 0}E)`;
@@ -679,6 +691,19 @@ function renderProfitLedger(lg) {
       <td style="color:var(--gold-bright);font-weight:700;">${esc(r.price)}</td>
       <td style="color:${r.good ? "var(--emerald)" : "var(--crimson)"};font-weight:700;">${esc(r.profit)}</td>
     </tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px;">暂无已成交记录（填好国服 Cookie 点击上方「同步国服官网成交历史」即可全自动入账）</td></tr>`;
+
+  const ft = lg.filtered_transfers || [];
+  const ftWrap = document.getElementById("filtered-transfers-wrap");
+  if (ft.length) {
+    ftWrap.style.display = "block";
+    document.getElementById("filtered-transfers-box").innerHTML = ft.map(x => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:#161310;border:1px solid rgba(245,158,11,0.35);border-radius:7px;font-size:11.5px;">
+        <div><b>${esc(x.item_name)}</b> (${esc(x.price_display)}) <span style="color:var(--muted);">— ${esc(x.filter_reason)}</span></div>
+        <button class="btn sm" onclick="restoreTransfer('${esc(x.trade_id)}')">↩ 误拦恢复</button>
+      </div>`).join("");
+  } else {
+    ftWrap.style.display = "none";
+  }
 }
 
 async function recomputeAtlas(refreshMats) {

@@ -456,6 +456,12 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(res)
                 return
 
+            if path == "/api/profit_ledger/restore_transfer":
+                res = APP.profit_ledger.restore_filtered_transfer(str(body.get("trade_id") or ""))
+                res["dashboard"] = APP.profit_ledger.get_dashboard_summary()
+                self._send_json(res)
+                return
+
             if path == "/api/profit_ledger/settle":
                 res = APP.profit_ledger.settle_order_manual(
                     order_id=str(body.get("order_id") or ""),

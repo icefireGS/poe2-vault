@@ -536,10 +536,13 @@ class VaultMarketManager:
                     for row in r["listings"]:
                         it = self._listing_to_item(row)
                         sc = self.scorer.score_item(it)
-                        # 顶配追梦层强制 T 阶安检：拦截垃圾黄装乱标 50D 的装逼噪音单！
+                        # 防 RMT/通货转账单污染安检：全层拦截低分无T1垃圾装挂高价的线下交易单！
+                        t1_cnt = sum(1 for m in (sc.get("breakdown", {}).get("mod_evaluations") or []) if str(m.get("tier", "")).startswith("T1/"))
                         if require_t_gate:
-                            t1_cnt = sum(1 for m in (sc.get("breakdown", {}).get("mod_evaluations") or []) if str(m.get("tier", "")).startswith("T1/"))
                             if float(sc.get("score") or 0) < 62.0 and t1_cnt < 2:
+                                continue
+                        else:
+                            if float(sc.get("score") or 0) < 40.0 and t1_cnt == 0:
                                 continue
                         arch_id = (sc.get("breakdown", {}).get("archetype_detail") or {}).get("archetype_id") or ""
                         new_snaps.append({
@@ -1000,7 +1003,10 @@ class VaultMarketManager:
             off = float(r.get("offline_ex") or 0)
             live = float(r.get("live_ex") or 0)
             if aid and off > 1 and live > 1:
-                by_arch.setdefault(aid, []).append(math.log(live / off))
+                lr = math.log(live / off)
+                # 离群值硬截断：剔除超出 [-1.6, +1.6]（约 5 倍偏差）的极端异常单，彻底防止 RMT/标错价污染回归！
+                if -1.6 <= lr <= 1.6:
+                    by_arch.setdefault(aid, []).append(lr)
         adjustments = []
         for sg_archs in (self.scorer.intel.get("slot_archetypes") or {}).values():
             for arch in sg_archs:

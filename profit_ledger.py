@@ -67,11 +67,12 @@ class ProfitLedgerManager:
 
     def _default_store(self) -> dict[str, Any]:
         return {
-            "version": "p2v-ledger-1.0",
+            "version": "p2v-ledger-1.1",
             "synced_trade_ids": [],
             "last_history_sync": "",
             "craft_orders": [],
             "direct_sales": [],
+            "filtered_transfers": [],
         }
 
     def _load(self) -> dict[str, Any]:
@@ -239,14 +240,80 @@ class ProfitLedgerManager:
                 best_o = o
         return best_o
 
+    def _check_rmt_or_transfer(
+        self,
+        it: dict[str, Any],
+        mods: list[str],
+        sold_ex: float,
+        div_rate: float,
+    ) -> tuple[bool, str, dict[str, Any] | None]:
+        """
+        非正常成交 / 线下通货转账防火墙：
+        返回 (is_filtered, reason, scored_dict_or_none)。
+        绝不误杀暗金、通货、高分装备(>=68分)或含 >=2 条 T1/T2 有效词缀的装备。
+        """
+        rar = str(it.get("rarity") or "").lower()
+        ft = it.get("frameType")
+        if ft == 3 or rar == "unique" or ft == 5 or rar == "currency":
+            return False, "", None
+
+        nm = str(it.get("name") or "").strip()
+        bt = str(it.get("baseType") or it.get("typeLine") or it.get("base_type") or "").strip()
+        ilvl = int(it.get("ilvl") or 0)
+        is_normal = (ft == 0 or rar == "normal")
+        prem_bases = self.market.scorer.intel.get("premium_bases") or {}
+
+        # 规则 C：普通低物等白装（非 T0 高物等底材）却以 >= 0.5D 成交 -> 必为通货转账
+        if is_normal and sold_ex >= max(30.0, div_rate * 0.5) and not (ilvl >= 81 and bt in prem_bases):
+            return True, f"普通白装({bt or nm}, ilvl {ilvl})以 {sold_ex:g}E 成交，疑似通货转账/线下单", None
+
+        sc = self.market.scorer.score_item({
+            "name": nm or bt,
+            "base_type": bt or nm,
+            "slot": bt or nm,
+            "rarity": "Magic" if (ft == 1 or rar == "magic") else ("Normal" if is_normal else "Rare"),
+            "ilvl": ilvl or 75,
+            "mods": mods,
+        })
+        score = float(sc.get("score") or 0.0)
+        off_ex = score_to_estimated_ex(score, self.market.scorer.intel)
+        mods_ev = (sc.get("breakdown") or {}).get("mod_evaluations") or []
+        t12_cnt = sum(1 for m in mods_ev if str(m.get("tier") or "").startswith(("T1/", "T2/")) and float(m.get("u_score") or 0) >= 0.75)
+
+        # 豁免真正的高价值装备
+        if score >= 68.0 or t12_cnt >= 2:
+            return False, "", sc
+
+        # 规则 A：明显垃圾装 (< 35 分且非高物等顶级底材) 却以 >= 0.5D 成交
+        if score < 35.0 and sold_ex >= max(30.0, div_rate * 0.5) and not (ilvl >= 82 and bt in prem_bases):
+            return True, f"P2V 仅 {score} 分(D/C级垃圾)却以 {sold_ex:g}E 成交，判定为通货转账/线下单（已隔离防污染）", sc
+
+        # 规则 B：极端离群倍率（成交价 >= 1.5D 且超出离线估价 >= 8 倍，且无双 T1/T2）
+        if sold_ex >= max(150.0, div_rate * 1.5) and (sold_ex / max(5.0, off_ex)) >= 8.0:
+            return True, f"P2V {score} 分(估约 {off_ex:g}E)却以 {sold_ex:g}E 成交({sold_ex/max(5.0,off_ex):.1f}倍离群)，疑似通货转账（已隔离）", sc
+
+        return False, "", sc
+
+    def restore_filtered_transfer(self, trade_id: str) -> dict[str, Any]:
+        """若某件冷门特殊装被防火墙误隔离，支持用户 1 键恢复为正常打宝成交并计入利润。"""
+        flist = self.data.get("filtered_transfers") or []
+        for idx, rec in enumerate(flist):
+            if rec.get("trade_id") == trade_id:
+                item = flist.pop(idx)
+                item.pop("filter_reason", None)
+                self.data.setdefault("direct_sales", []).insert(0, item)
+                self._save()
+                return {"ok": True, "message": f"已将 [{item.get('item_name')}] 恢复为正常打宝成交记录。"}
+        return {"ok": False, "error": "未找到该隔离记录"}
+
     def ingest_history_entries(self, raw_entries: list[dict[str, Any]]) -> dict[str, Any]:
         """
-        将官方异步交易历史条目入账（自动去重、匹配 F7 工单核销、非做装品记入打宝直卖、同时写入 calibration_log.jsonl！）。
-        支持传入真实 API 响应或测试样例。
+        将官方异步交易历史条目入账（自动去重 + 通货转账防火墙隔离 + 匹配 F7 工单核销 + 非做装品记打宝直卖 + 反哺校准账本）。
         """
         seen = set(self.data.get("synced_trade_ids") or [])
         matched_orders = []
         new_direct = []
+        new_filtered = []
         div_rate = self._div_rate()
 
         for row in raw_entries:
@@ -275,6 +342,24 @@ class ProfitLedgerManager:
             disp_p = f"{amt:g} {'D' if cur == 'divine' else ('E' if cur == 'exalted' else cur)}"
 
             seen.add(tid)
+
+            # 0. 通货转账 / 线下交易防火墙（绝不让垃圾装挂高价污染行情库或虚增利润！）
+            is_rmt, rmt_reason, pre_sc = self._check_rmt_or_transfer(it, mods, sold_ex, div_rate)
+            if is_rmt:
+                f_rec = {
+                    "trade_id": tid,
+                    "ts": sold_ts,
+                    "item_name": dname,
+                    "base_type": bt,
+                    "sold_ex": sold_ex,
+                    "sold_div": round(sold_ex / max(1.0, div_rate), 2),
+                    "price_display": disp_p,
+                    "filter_reason": rmt_reason,
+                }
+                self.data.setdefault("filtered_transfers", []).insert(0, f_rec)
+                self.data["filtered_transfers"] = self.data["filtered_transfers"][:100]
+                new_filtered.append(f_rec)
+                continue
 
             # 1. 尝试匹配在制 F7 做装工单
             order = self._match_open_order(nm or dname, bt, mods)
@@ -308,10 +393,10 @@ class ProfitLedgerManager:
                 self.data["direct_sales"] = self.data["direct_sales"][:300]
                 new_direct.append(rec)
 
-            # 3. 真实成交单直接反哺 calibration_log.jsonl（黄金级真实成交样本！）
+            # 3. 通过防火墙的真实成交单才反哺 calibration_log.jsonl（黄金级真实成交样本！）
             if mods:
                 try:
-                    sc = self.market.scorer.score_item({
+                    sc = pre_sc or self.market.scorer.score_item({
                         "name": nm or dname,
                         "base_type": bt or nm,
                         "slot": bt or nm,
@@ -338,11 +423,13 @@ class ProfitLedgerManager:
         self.data["synced_trade_ids"] = list(seen)[-1000:]
         self.data["last_history_sync"] = _now_iso()
         self._save()
+        filt_note = f"，拦截隔离 {len(new_filtered)} 笔疑似通货转账单（未污染行情与利润）" if new_filtered else ""
         return {
             "ok": True,
             "matched_craft_orders": matched_orders,
             "new_direct_sales": new_direct,
-            "message": f"成交同步完成：自动核销 {len(matched_orders)} 笔做装工单，新增 {len(new_direct)} 笔打宝直卖入账！",
+            "filtered_transfers": new_filtered,
+            "message": f"成交同步完成：自动核销 {len(matched_orders)} 笔做装工单，新增 {len(new_direct)} 笔打宝直卖{filt_note}！",
         }
 
     def sync_cn_trade_history(self) -> dict[str, Any]:
@@ -431,4 +518,5 @@ class ProfitLedgerManager:
             "active_orders": active_orders[:30],
             "sold_orders": sold_orders[:30],
             "direct_sales": direct[:40],
+            "filtered_transfers": (self.data.get("filtered_transfers") or [])[:30],
         }
