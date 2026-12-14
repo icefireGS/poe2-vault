@@ -259,6 +259,20 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
                     self._send_html("<h1>PoE2 Vault UI not found</h1>", 404)
                 return
 
+            if path in ("/favicon.ico", "/assets/p2v-icon.ico", "/assets/p2v-icon.png"):
+                fp = VAULT_ROOT / "assets" / ("p2v-icon.png" if path.endswith(".png") else "p2v-icon.ico")
+                if fp.exists():
+                    raw = fp.read_bytes()
+                    ctype = "image/png" if path.endswith(".png") else "image/x-icon"
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                else:
+                    self.send_error(404)
+                return
+
             if path == "/api/ping":
                 char_info = None
                 if P2F_CHAR_PATH.exists():
