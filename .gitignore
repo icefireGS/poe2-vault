@@ -6,6 +6,7 @@ cache/
 reports/
 calibration_log.jsonl
 turnover_snapshots.json
+craft_ledger.json
 __pycache__/
 *.pyc
 .DS_Store

@@ -20,6 +20,7 @@ from typing import Any
 
 from config_loader import VAULT_ROOT, load_config, public_config_view, save_config
 from craft_engine import CraftEVEngine, MY_CN_CHAR_PATH as P2F_CHAR_PATH
+from profit_ledger import ProfitLedgerManager
 from scoring_engine import INTEL_PATH, ItemScoringEngine
 from season_analyzer import ATLAS_PATH, run_season_analysis
 from trade_engine import CALIB_LOG_PATH, REPORTS_DIR, VaultMarketManager, parse_clipboard_item_text
@@ -35,6 +36,7 @@ class VaultAppState:
         self.scorer = ItemScoringEngine()
         self.crafter = CraftEVEngine(self.scorer)
         self.market = VaultMarketManager(self.config, self.scorer, self.crafter)
+        self.profit_ledger = ProfitLedgerManager(self.market)
         self.agent = VaultMultiExpertAgent(self.config, self.market)
 
         self.latest_single: dict[str, Any] | None = None
@@ -146,6 +148,12 @@ class VaultAppState:
             self.craft_session["self_eval"] = self_ev
             self.craft_session["freshness_note"] = fresh_note
             self.craft_session["updated_at"] = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            # 自动在实战做装账本建单/更新步骤（含自爆底材机会成本分账）
+            try:
+                active_ord = self.profit_ledger.upsert_order_from_f7(item, profit_ev)
+                self.craft_session["ledger_order_id"] = active_ord.get("order_id", "")
+            except Exception:
+                pass
             return json.loads(json.dumps(self.craft_session))
 
     def start_stash_scan(self, demo: bool = False) -> dict[str, Any]:
@@ -307,6 +315,10 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "atlas": atlas})
                 return
 
+            if path == "/api/profit_ledger":
+                self._send_json(APP.profit_ledger.get_dashboard_summary())
+                return
+
             if path == "/api/ledger":
                 rows = []
                 if CALIB_LOG_PATH.exists():
@@ -409,6 +421,52 @@ class VaultHTTPHandler(BaseHTTPRequestHandler):
                 atlas = run_season_analysis(APP.scorer)
                 APP.crafter._load_v3_atlas()
                 self._send_json({"ok": True, "atlas": atlas, "refresh_note": ref_msg, "message": "已按当前行情与材料价重新测算 1.0 赛季利润总榜并同步至 CraftGraph v3！"})
+                return
+
+            if path == "/api/profit_ledger/sync_history":
+                if body.get("demo_entries"):
+                    res = APP.profit_ledger.ingest_history_entries(list(body["demo_entries"]))
+                else:
+                    res = APP.profit_ledger.sync_cn_trade_history()
+                if res.get("ok"):
+                    run_season_analysis(APP.scorer)
+                res["dashboard"] = APP.profit_ledger.get_dashboard_summary()
+                self._send_json(res)
+                return
+
+            if path == "/api/profit_ledger/add_material":
+                res = APP.profit_ledger.add_material_cost(
+                    order_id=str(body.get("order_id") or ""),
+                    material=str(body.get("material") or "崇高石"),
+                    qty=float(body.get("qty") or 1.0),
+                    custom_unit_ex=body.get("custom_unit_ex"),
+                )
+                res["dashboard"] = APP.profit_ledger.get_dashboard_summary()
+                self._send_json(res)
+                return
+
+            if path == "/api/profit_ledger/update_base":
+                res = APP.profit_ledger.update_order_base(
+                    order_id=str(body.get("order_id") or ""),
+                    base_source=str(body.get("base_source") or "dropped"),
+                    base_cost_ex=float(body.get("base_cost_ex") or 0.0),
+                    subsystem=body.get("subsystem"),
+                )
+                res["dashboard"] = APP.profit_ledger.get_dashboard_summary()
+                self._send_json(res)
+                return
+
+            if path == "/api/profit_ledger/settle":
+                res = APP.profit_ledger.settle_order_manual(
+                    order_id=str(body.get("order_id") or ""),
+                    status=str(body.get("status") or "sold"),
+                    sold_amount=float(body.get("sold_amount") or 0.0),
+                    sold_currency=str(body.get("sold_currency") or "exalted"),
+                )
+                if res.get("ok"):
+                    run_season_analysis(APP.scorer)
+                res["dashboard"] = APP.profit_ledger.get_dashboard_summary()
+                self._send_json(res)
                 return
 
             if path == "/api/intel/save":

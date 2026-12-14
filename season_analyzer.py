@@ -221,51 +221,78 @@ def _benchmark_subsystems_profit(scorer: ItemScoringEngine, ops: dict[str, Any])
 
     metrics_by_id: dict[str, dict[str, Any]] = {
         "abyss_desecration_loop": {
-            "avg_ev_ex": ab_avg_ev, "avg_cost_ex": ab_avg_cost, "p_brick": 0.0,
+            "avg_ev_ex": ab_avg_ev, "avg_cost_ex": ab_avg_cost, "base_cost_ex": 120.0, "liquidity_factor": 0.90, "p_brick": 0.0,
             "best_slots": "武器 / 箭袋 / 鞋子 / 饰品（4~5词空1槽半成品）",
-            "why": "3选1/6选1数学期望远超裸崇高，且有「光明预兆+剥离石」0毁胚安全回退循环，风险调整收益稳居 1.0 第一梯队！",
+            "why": "3选1/6选1期望远超裸崇高，且有「光明预兆+剥离石」0毁胚安全回退循环（已扣底材机会成本与出货流动性折价）。",
         },
         "verisium_alloy_crystallisation": {
-            "avg_ev_ex": al_ev, "avg_cost_ex": al_c, "p_brick": al_b,
+            "avg_ev_ex": al_ev, "avg_cost_ex": al_c, "base_cost_ex": 150.0, "liquidity_factor": 0.86, "p_brick": al_b,
             "best_slots": "单侧有1废词的高分武器 / 护甲 / 饰品",
-            "why": "左右旋结晶预兆把合金/完美精华的随机删词变成手术刀级定向替换，单侧仅1废词时 0% 误伤率直接变顶配。",
+            "why": "左右旋结晶预兆把合金/完美精华的随机删词变成定向手术，单侧仅1废词时 0% 误伤率。",
         },
         "forgemark_fracture_lock": {
-            "avg_ev_ex": fg_ev, "avg_cost_ex": fg_cost, "p_brick": fg_brick,
+            "avg_ev_ex": fg_ev, "avg_cost_ex": fg_cost, "base_cost_ex": 85.0, "liquidity_factor": 0.84, "p_brick": fg_brick,
             "best_slots": "带 T1 移速/技能等级/物伤的半成品黄装",
-            "why": "1.0 全新锻印重铸与破溃宝珠锁死核心 T1 后，后续剥离/消抹/合金的破产率骤降，适合中资本批量造中高端货。",
+            "why": "1.0 全新锻印重铸与破溃宝珠锁死核心 T1 后，后续剥离/消抹/合金破产率骤降，适合中资本批量造中高端货。",
         },
         "catalyst_homogenising_omen": {
-            "avg_ev_ex": cat_ev, "avg_cost_ex": round(c_cat, 1), "p_brick": 0.0,
+            "avg_ev_ex": cat_ev, "avg_cost_ex": round(c_cat, 1), "base_cost_ex": 45.0, "liquidity_factor": 0.92, "p_brick": 0.0,
             "best_slots": "双T1/三T1饰品（项链/戒指/腰带）与同标签武器",
-            "why": "裂隙催化剂+催化崇高预兆/同质化预兆将目标词池浓缩 2~4 倍，0 毁胚风险，饰品利润率极高。",
+            "why": "裂隙催化剂+催化崇高/同质化预兆将目标词池浓缩 2~6 倍，0 毁胚风险且饰品出货极快。",
         },
         "essence_blue_to_rare": {
-            "avg_ev_ex": es_avg_ev, "avg_cost_ex": es_avg_cost, "p_brick": 0.0,
+            "avg_ev_ex": es_avg_ev, "avg_cost_ex": es_avg_cost, "base_cost_ex": 18.0, "liquidity_factor": 0.94, "p_brick": 0.0,
             "best_slots": "ilvl 81/82 T1 蓝装（双弦弓/太阳护身符/丝绸便鞋）",
-            "why": "小本金神技！100% 定向写入核心词缀零失手，1D 起步即可滚雪球，且产出的 3 词黄胚可无缝转进深渊或卖给大佬。",
+            "why": "小本金神技！100% 定向写入核心词缀零失手，1D 起步即可滚雪球，快消出货率最高。",
         },
         "expedition_faction_breach_tree": {
-            "avg_ev_ex": exp_ev, "avg_cost_ex": exp_cost, "p_brick": 0.05,
+            "avg_ev_ex": exp_ev, "avg_cost_ex": exp_cost, "base_cost_ex": 30.0, "liquidity_factor": 0.78, "p_brick": 0.05,
             "best_slots": "胸甲(生命%)/头盔(怒火上限)/戒指项链(起源之树专属)",
-            "why": "产出普通通货绝对洗不出来的稀缺阵营专属词缀，竞争少、溢价稳定。",
+            "why": "产出普通通货绝对洗不出来的稀缺阵营专属词缀，竞争少但需耐心挂卖（流动性略低）。",
         },
         "socket_bonded_anoint_finish": {
-            "avg_ev_ex": fin_ev, "avg_cost_ex": round(c_fin * 0.65, 1), "p_brick": 0.0,
+            "avg_ev_ex": fin_ev, "avg_cost_ex": round(c_fin * 0.65, 1), "base_cost_ex": 60.0, "liquidity_factor": 0.96, "p_brick": 0.0,
             "best_slots": "高分裸半成品项链/武器/护甲",
-            "why": "0 毁胚低门槛收尾套利：扫市集未打孔/未涂油的便宜半成品，补齐孔位+最优灵核/涂油转手溢价出货。",
+            "why": "0 毁胚低门槛收尾套利：扫市集未打孔/未涂油半成品，补齐孔位+灵核/涂油转手溢价快出。",
         },
         "white_blue_starter": {
-            "avg_ev_ex": wb_avg_ev, "avg_cost_ex": wb_avg_cost, "p_brick": 0.45,
+            "avg_ev_ex": wb_avg_ev, "avg_cost_ex": wb_avg_cost, "base_cost_ex": 2.0, "liquidity_factor": 0.92, "p_brick": 0.45,
             "best_slots": "ilvl 82 T0白底 + 重革腰带/星芒/君威长剑",
-            "why": "零门槛刷图顺手捡底材点完美蜕变/增幅出货；机会石博猎首/梦语属高方差彩票（建议按闲钱小搏）。",
+            "why": "低价自爆白底机会成本近 0E，顺手点完美蜕变/增幅试水；机会石博猎首/梦语属高方差彩票。",
         },
         "post_corrupt_sacrifice_architect": {
-            "avg_ev_ex": end_ev, "avg_cost_ex": end_cost, "p_brick": end_brick,
+            "avg_ev_ex": end_ev, "avg_cost_ex": end_cost, "base_cost_ex": round(div_rate * 8.0, 1), "liquidity_factor": 0.72, "p_brick": end_brick,
             "best_slots": "已腐化但差临门一脚的 5D~30D 准极品",
-            "why": "高资本高方差终局印钞机：成功一次翻 2.5~3 倍直奔镜子价，但 50%+ 毁胚率要求至少准备 25D+ 抗波动本金。",
+            "why": "高资本高方差终局印钞机：成功一次翻 2.5~3 倍，但 50%+ 毁胚率且高价货出货周期较长。",
         },
     }
+
+    # 读取本地实战做装账本（若有），合并「理论 vs 我的实战真实利润」双列！
+    realized_map: dict[str, dict[str, Any]] = {}
+    ledger_p = VAULT_ROOT / "craft_ledger.json"
+    if ledger_p.exists():
+        try:
+            raw_l = json.loads(ledger_p.read_text(encoding="utf-8"))
+            agg: dict[str, dict[str, Any]] = {}
+            for o in (raw_l.get("craft_orders") or []):
+                if o.get("status") != "sold" or o.get("craft_net_profit_ex") is None:
+                    continue
+                sid_l = str(o.get("subsystem") or "")
+                row = agg.setdefault(sid_l, {"count": 0, "total_net_ex": 0.0, "wins": 0})
+                net_l = float(o["craft_net_profit_ex"])
+                row["count"] += 1
+                row["total_net_ex"] += net_l
+                if net_l > 0:
+                    row["wins"] += 1
+            for sid_l, r in agg.items():
+                realized_map[sid_l] = {
+                    "count": r["count"],
+                    "avg_net_ex": round(r["total_net_ex"] / max(1, r["count"]), 1),
+                    "total_net_ex": round(r["total_net_ex"], 1),
+                    "win_rate_pct": round((r["wins"] / max(1, r["count"])) * 100.0, 1),
+                }
+        except Exception:
+            pass
 
     ranked: list[dict[str, Any]] = []
     for sub in ops.get("subsystems") or []:
@@ -273,21 +300,30 @@ def _benchmark_subsystems_profit(scorer: ItemScoringEngine, ops: dict[str, Any])
         m = metrics_by_id.get(sid)
         if not m:
             continue
-        ev_ex = float(m["avg_ev_ex"])
+        raw_ev = float(m["avg_ev_ex"])
         cost_ex = max(0.5, float(m["avg_cost_ex"]))
+        base_cost_ex = float(m.get("base_cost_ex") or 0.0)
+        liq = float(m.get("liquidity_factor") or 0.85)
         p_brick = float(m["p_brick"])
-        roi_pct = round((ev_ex / cost_ex) * 100.0, 1)
-        # 风险调整利润分：兼顾单次绝对利润（对数压缩避免巨鲸方差霸榜）、ROI 与防炸安全性
+        # 扣除出货流动性折价后的真实期望加工净利（注：raw_ev 本身已以 base_v0 为基准净增值，乘流动性折价并扣除压仓资金成本）
+        true_ev_ex = round(raw_ev * liq - base_cost_ex * (1.0 - liq) * 0.25, 1)
+        total_capital_ex = max(1.0, base_cost_ex + cost_ex)
+        roi_pct = round((true_ev_ex / cost_ex) * 100.0, 1)
+        capital_roi_pct = round((true_ev_ex / total_capital_ex) * 100.0, 1)
         safety = max(0.25, 1.0 - p_brick * 0.85)
-        profit_score = round(max(0.0, min(100.0, (math.log1p(max(0.0, ev_ex)) * 11.5 + min(30.0, roi_pct * 0.08)) * safety)), 1)
+        profit_score = round(max(0.0, min(100.0, (math.log1p(max(0.0, true_ev_ex)) * 11.2 + min(30.0, capital_roi_pct * 0.25)) * safety * liq)), 1)
         ranked.append({
             **sub,
-            "avg_ev_ex": ev_ex,
-            "avg_ev_div": round(ev_ex / max(1.0, div_rate), 2),
+            "base_cost_ex": round(base_cost_ex, 1),
+            "avg_ev_ex": true_ev_ex,
+            "avg_ev_div": round(true_ev_ex / max(1.0, div_rate), 2),
             "avg_cost_ex": cost_ex,
+            "liquidity_factor": liq,
             "roi_pct": roi_pct,
+            "capital_roi_pct": capital_roi_pct,
             "p_brick": round(p_brick, 3),
             "profit_score": profit_score,
+            "realized": realized_map.get(sid),
             "best_slots": m["best_slots"],
             "why": m["why"],
         })
@@ -298,6 +334,132 @@ def _benchmark_subsystems_profit(scorer: ItemScoringEngine, ops: dict[str, Any])
     return ranked
 
 
+def _benchmark_farming_mechanics(scorer: ItemScoringEngine, ops: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    第 2 层：异界刷图材料产出利润榜（每小时产出期望 E & D/小时）！
+    按当前国服 1.0 核心做装材料价 × 各机制每小时基准产出密度计算，帮你直接决定异界天赋主点什么玩法！
+    """
+    intel = scorer.intel
+    div_rate = float((intel.get("economy") or {}).get("divine_to_exalted") or 120.0)
+    mp = lambda k, d: _mat_price(intel, ops, k, d)
+
+    # 每小时常规刷图（约 12~15 图/小时，满对应异界天赋）各赛季机制核心掉落物期望产出
+    mechanics = [
+        {
+            "id": "farm_ritual",
+            "name": "驱灵仪式 (Ritual · 刷高价预兆)",
+            "difficulty": "中",
+            "speed_req": "中等清图",
+            "drops": [
+                ("左/右旋结晶预兆", mp("左旋结晶预兆", 35.0), 1.4),
+                ("深渊回响/光明预兆", (mp("深渊回响预兆", 22.0) + mp("光明预兆", 35.0)) / 2.0, 1.8),
+                ("同质化/催化崇高预兆", (mp("同质化崇高预兆", 42.0) + mp("催化崇高预兆", 26.0)) / 2.0, 1.3),
+                ("消减预兆(大奖折算)", mp("消减预兆(去最低阶)", 95.0), 0.45),
+            ],
+            "tip": "做装大佬刚需消耗品！只要中高端做装活跃，预兆永远硬通货、极速秒卖。",
+        },
+        {
+            "id": "farm_abyss",
+            "name": "深渊骨骸 (Abyss · 刷远古/遗存骨)",
+            "difficulty": "中",
+            "speed_req": "高爆发清怪",
+            "drops": [
+                ("遗存渎灵骨(颚/肋/锁)", mp("遗存渎灵骨", 5.0), 14.0),
+                ("远古渎灵骨(高阶保底)", mp("远古渎灵骨", 28.0), 3.6),
+                ("巫妖定向预兆/凝视", mp("巫妖定向预兆(黑血/领主/至高)", 30.0), 0.7),
+            ],
+            "tip": "出货极稳定、波动极小！配合深渊做装利润榜第一，材料端出货速度极快。",
+        },
+        {
+            "id": "farm_forgemark",
+            "name": "锻印宝库 (Forgemarks & Bloodmarks · 1.0新机制)",
+            "difficulty": "中高",
+            "speed_req": "稳定攻坚",
+            "drops": [
+                ("赤红之铁/猩红之皮/赤红之金", (mp("赤红之铁", 24.0) + mp("猩红之皮", 22.0) + mp("赤红之金", 32.0)) / 3.0, 4.2),
+                ("高阶锻印(血色/君王/永恒)", 72.0, 0.85),
+                ("科马基/艾德拉血瓶", mp("科马基血瓶", 65.0), 0.45),
+            ],
+            "tip": "1.0 瓦尔克拉斯征服者新赛季专属高溢价产出，中后期锁核刚需极强。",
+        },
+        {
+            "id": "farm_verisium",
+            "name": "维金与合金 (Verisium · 刷天界/君王合金)",
+            "difficulty": "中",
+            "speed_req": "AOE守点",
+            "drops": [
+                ("常规/高级维金合金", mp("维金合金", 42.0), 2.8),
+                ("卓越维金与徽记", 14.0, 4.5),
+            ],
+            "tip": "合金是结晶预兆定向替换的核心弹药，产出稳定、单价高且几乎无滞销。",
+        },
+        {
+            "id": "farm_vaal",
+            "name": "瓦尔神庙 / 红女王宝库 (Vaal · 刷献祭与建筑师)",
+            "difficulty": "高",
+            "speed_req": "高攻坚DPS",
+            "drops": [
+                ("四大献祭宝珠", (mp("约马克之献祭宝珠", 68.0) + mp("科佩克之献祭宝珠", 55.0) + mp("卡马萨之献祭宝珠", 75.0)) / 3.0, 1.35),
+                ("建筑师宝珠(双瓦)", mp("建筑师宝珠", 110.0), 0.55),
+                ("顶配瓦尔灵核", 18.0, 3.2),
+            ],
+            "tip": "适合成型高 DPS 角色：中后期大资本冲双瓦和二段献祭时价格会飙升。",
+        },
+        {
+            "id": "farm_breach",
+            "name": "裂隙与起源之树 (Breach · 催化剂/孕育赠礼)",
+            "difficulty": "中",
+            "speed_req": "极速清图",
+            "drops": [
+                ("裂隙催化剂套装", mp("裂隙催化剂套装(20%)", 8.0), 11.0),
+                ("孕育赠礼/裂隙石", 22.0, 3.0),
+            ],
+            "tip": "清图越快收益越高，刷图体验最爽快，且催化剂配合催化崇高预兆需求稳定。",
+        },
+        {
+            "id": "farm_essence",
+            "name": "精华 (Essences · 刷强效/完美精华)",
+            "difficulty": "低中",
+            "speed_req": "单体爆发",
+            "drops": [
+                ("强效精华", mp("高阶精华", 10.0), 7.5),
+                ("完美/腐化精华", mp("完美精华", 38.0), 1.4),
+            ],
+            "tip": "开荒期最稳零门槛低配刷法，小本金自刷自做蓝升黄无缝衔接。",
+        },
+        {
+            "id": "farm_expedition_delirium",
+            "name": "先祖秘藏 & 惊悸迷雾 (溶剂/阵营传说/液化情感)",
+            "difficulty": "中高",
+            "speed_req": "均衡防御",
+            "drops": [
+                ("液化情感/涂油套装", mp("迷雾涂油(核心大点)", 14.0), 4.5),
+                ("先祖传说/溶剂", 18.0, 3.8),
+            ],
+            "tip": "稳定产出涂油情感与 6 大阵营稀缺底材，适合双机制叠刷。",
+        },
+    ]
+
+    out: list[dict[str, Any]] = []
+    for m in mechanics:
+        hourly_ex = round(sum(float(price) * float(qty) for _, price, qty in m["drops"]), 1)
+        hourly_div = round(hourly_ex / max(1.0, div_rate), 2)
+        out.append({
+            "id": m["id"],
+            "name": m["name"],
+            "difficulty": m["difficulty"],
+            "speed_req": m["speed_req"],
+            "est_hourly_ex": hourly_ex,
+            "est_hourly_div": hourly_div,
+            "key_drops": [f"{n} ({int(round(p))}E×{q}/h)" for n, p, q in m["drops"]],
+            "tip": m["tip"],
+        })
+    out.sort(key=lambda x: x["est_hourly_ex"], reverse=True)
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
+    return out
+
+
 def run_season_analysis(scorer: ItemScoringEngine | None = None) -> dict[str, Any]:
     """执行完整 1.0 赛季离线利润与词池分析，保存 season_craft_atlas_1_0.json。"""
     sc = scorer or ItemScoringEngine()
@@ -305,10 +467,11 @@ def run_season_analysis(scorer: ItemScoringEngine | None = None) -> dict[str, An
     tag_conc = _compute_tag_concentration(sc)
     pool_audit = _audit_special_mod_pools()
     leaderboard = _benchmark_subsystems_profit(sc, ops)
+    farming_board = _benchmark_farming_mechanics(sc, ops)
 
     # 按资金门槛自动生成三大档位主玩法推荐
     def _top_for(tier: str) -> list[str]:
-        return [f"#{x['rank']} {x['name']}（利润分 {x['profit_score']} | 均赚 +{x['avg_ev_ex']}E | 炸装率 {int(x['p_brick']*100)}%）" for x in leaderboard if x.get("capital_tier") == tier][:3]
+        return [f"#{x['rank']} {x['name']}（利润分 {x['profit_score']} | 扣底材折价净赚 +{x['avg_ev_ex']}E | 炸率 {int(x['p_brick']*100)}%）" for x in leaderboard if x.get("capital_tier") == tier][:3]
 
     # 生成给 CraftGraph v3 使用的动态子系统利润乘数 [0.85 .. 1.25]
     sub_priority_boost = {
@@ -317,13 +480,14 @@ def run_season_analysis(scorer: ItemScoringEngine | None = None) -> dict[str, An
     }
 
     atlas = {
-        "version": "p2v-atlas-1.0",
+        "version": "p2v-atlas-1.1",
         "season": sc.intel.get("season", "瓦尔克拉斯征服者"),
         "generated_at": dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
         "divine_to_exalted": float((sc.intel.get("economy") or {}).get("divine_to_exalted") or 120.0),
         "mod_pool_audit": pool_audit,
         "tag_concentration_by_cat": tag_conc,
         "profit_leaderboard": leaderboard,
+        "farming_leaderboard": farming_board,
         "recommended_playstyles": {
             "starter_under_5d": _top_for("starter"),
             "mid_5d_to_50d": _top_for("mid"),

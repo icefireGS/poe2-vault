@@ -331,39 +331,83 @@
     </div>
   </section>
 
-  <!-- TAB 2.5: 赛季利润雷达 -->
+  <!-- TAB 2.5: 赛季利润雷达（三层真实利润中心） -->
   <section id="tab-radar" class="panel">
     <div class="card" style="margin-bottom:16px;">
       <h2>
-        <span>🏆 PoE2 1.0 赛季利润雷达（用利润、ROI 与风控客观决定本赛季主刷/主做玩法）</span>
-        <span style="display:flex;gap:8px;">
-          <button class="btn cyan sm" onclick="recomputeAtlas(false)">📐 按当前行情重算利润榜</button>
-          <button class="btn primary sm" onclick="recomputeAtlas(true)">🔄 拉国服实时材料价并重算</button>
+        <span>🏆 PoE2 1.0 赛季三层真实利润中心（藏身处做装剪刀差 × 异界刷图产出 × 官方异步成交自动账本）</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn emerald sm" onclick="syncOfficialTradeHistory()">💰 同步国服官网成交历史</button>
+          <button class="btn cyan sm" onclick="recomputeAtlas(false)">📐 重算三层利润榜</button>
+          <button class="btn primary sm" onclick="recomputeAtlas(true)">🔄 拉国服材料价并重算</button>
         </span>
       </h2>
-      <div id="radar-meta" style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">正在加载 1.0 赛季离线利润图谱...</div>
+      <div id="radar-meta" style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">正在加载 1.0 赛季三层利润图谱...</div>
+      <div class="stat-bar" id="ledger-kpi-bar">
+        <div class="stat-chip"><div class="lbl">💰 赛季累计总落袋收入</div><div class="val" style="color:var(--gold-bright)" id="lk-grand">0 D</div></div>
+        <div class="stat-chip"><div class="lbl">⚒️ 纯做装加工净利(扣机会成本)</div><div class="val" style="color:var(--emerald)" id="lk-craft">0 E</div></div>
+        <div class="stat-chip"><div class="lbl">🗺️ 打宝直接变现收入</div><div class="val" style="color:var(--cyan)" id="lk-direct">0 E</div></div>
+        <div class="stat-chip"><div class="lbl">📅 今日落袋 / 在制工单</div><div class="val" id="lk-today">0 E / 0单</div></div>
+      </div>
       <div class="stat-bar" id="radar-tier-cards"></div>
     </div>
 
-    <div class="card">
-      <h2><span>📊 1.0 全量 9 大做装/玩法子系统利润总榜（自动同步驱动做装引擎优先级）</span></h2>
+    <div class="card" style="margin-bottom:16px;">
+      <h2><span>⚒️ 第 1 层：藏身处做装剪刀差总榜（已扣底材机会成本 + 流动性折价 + 理论 vs 实战双列）</span></h2>
       <div style="overflow-x:auto;">
         <table class="mod-table">
           <thead>
             <tr>
               <th>排名</th>
-              <th>资金档位</th>
-              <th>工艺 / 赛季核心玩法</th>
-              <th>风险调整利润分</th>
-              <th>平均单次 EV</th>
-              <th>均耗成本</th>
-              <th>ROI</th>
-              <th>炸装率</th>
-              <th>最佳适配部位与盈利逻辑</th>
+              <th>资金档</th>
+              <th>工艺系统</th>
+              <th>利润分</th>
+              <th>理论净利(扣折价)</th>
+              <th>底材/耗材</th>
+              <th>流动性 λ</th>
+              <th>我的实战利润</th>
+              <th>适配部位与逻辑</th>
             </tr>
           </thead>
           <tbody id="radar-tbody"></tbody>
         </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <h2><span>🗺️ 第 2 层：异界刷图材料产出利润榜（帮你选异界天赋主刷机制 · 按当前 1.0 材料价核算）</span></h2>
+      <div style="overflow-x:auto;">
+        <table class="mod-table">
+          <thead>
+            <tr>
+              <th>排名</th>
+              <th>赛季刷图机制</th>
+              <th>预估时薪 (D/小时)</th>
+              <th>预估时薪 (E/小时)</th>
+              <th>强度/清图要求</th>
+              <th>核心高价值掉落产出分解</th>
+              <th>策略点评</th>
+            </tr>
+          </thead>
+          <tbody id="farm-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-even">
+      <div class="card">
+        <h2><span>🧾 第 3 层：我的 F7 在制做装工单（自爆底材按机会成本分账 · 自动匹配成交）</span></h2>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">每次在游戏内按 <b>F7</b> 自动建单；上架后点顶部「同步国服官网成交历史」即全自动核销，无 Cookie 时也可右侧 1 键手动结算。</div>
+        <div id="active-orders-box" style="display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;"></div>
+      </div>
+      <div class="card">
+        <h2><span>✅ 已成交核销记录（做装净利 + 打宝直卖明细）</span></h2>
+        <div style="max-height:380px;overflow-y:auto;">
+          <table class="mod-table">
+            <thead><tr><th>时间</th><th>类型</th><th>物品</th><th>实卖价</th><th>纯加工净利 / 落袋</th></tr></thead>
+            <tbody id="settled-sales-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
@@ -539,9 +583,102 @@ function switchTab(id) {
 }
 
 async function loadSeasonRadar() {
-  const r = await api("/api/season_atlas");
-  if (!r.ok || !r.atlas) return;
-  renderSeasonAtlas(r.atlas);
+  const [r, lg] = await Promise.all([api("/api/season_atlas"), api("/api/profit_ledger")]);
+  if (r.ok && r.atlas) renderSeasonAtlas(r.atlas);
+  if (lg.ok) renderProfitLedger(lg);
+}
+
+async function syncOfficialTradeHistory() {
+  showToast("正在连接国服官网 /api/trade2/history/poe2 拉取真实异步成交记录...");
+  const r = await api("/api/profit_ledger/sync_history", {});
+  if (!r.ok) return showToast("⚠️ " + (r.error || "同步失败"), 5000);
+  if (r.dashboard) renderProfitLedger(r.dashboard);
+  await loadSeasonRadar();
+  showToast("✅ " + (r.message || "成交历史同步完成"), 4500);
+}
+
+async function quickAddMat(orderId, matName) {
+  const r = await api("/api/profit_ledger/add_material", { order_id: orderId, material: matName, qty: 1 });
+  if (r.ok && r.dashboard) {
+    renderProfitLedger(r.dashboard);
+    showToast(`已记录消耗：${matName} ×1`);
+  }
+}
+
+async function editOrderBase(orderId, curSource, curCost) {
+  const isBought = confirm("底材来源选择：\n点【确定】= 市集买入底材\n点【取消】= 刷图自爆底材（按公允机会成本分账）");
+  const valStr = prompt(isBought ? "请输入市集实际买入价（崇高石 E）：" : "请输入自爆底材裸卖公允机会成本（低价边角料填 0，单位 E）：", String(curCost ?? 0));
+  if (valStr === null) return;
+  const v = parseFloat(valStr);
+  if (isNaN(v) || v < 0) return showToast("请输入有效数字");
+  const r = await api("/api/profit_ledger/update_base", { order_id: orderId, base_source: isBought ? "bought" : "dropped", base_cost_ex: v });
+  if (r.ok && r.dashboard) {
+    renderProfitLedger(r.dashboard);
+    showToast("✅ 底材成本已更新");
+  }
+}
+
+async function manualSettleOrder(orderId) {
+  const raw = prompt("请输入成交价（示例：输入 5D 表示 5 神圣石，输入 180 表示 180 崇高石）：", "3D");
+  if (!raw) return;
+  const s = raw.trim().toUpperCase();
+  const isDiv = s.endsWith("D");
+  const amt = parseFloat(s.replace(/[DE]/g, ""));
+  if (isNaN(amt) || amt <= 0) return showToast("价格格式无效");
+  const r = await api("/api/profit_ledger/settle", { order_id: orderId, status: "sold", sold_amount: amt, sold_currency: isDiv ? "divine" : "exalted" });
+  if (r.ok && r.dashboard) {
+    renderProfitLedger(r.dashboard);
+    await loadSeasonRadar();
+    showToast(`✅ 已手动核销成交 ${raw}，利润已入账！`);
+  }
+}
+
+function renderProfitLedger(lg) {
+  const s = lg.summary || {};
+  document.getElementById("lk-grand").textContent = `${s.grand_cash_gain_div || 0} D (${s.grand_cash_gain_ex || 0}E)`;
+  document.getElementById("lk-craft").textContent = `${(s.craft_net_profit_ex || 0) >= 0 ? "+" : ""}${s.craft_net_profit_ex || 0} E (${s.craft_net_profit_div || 0}D)`;
+  document.getElementById("lk-direct").textContent = `${s.direct_sales_ex || 0} E (${s.direct_sales_count || 0}笔)`;
+  document.getElementById("lk-today").textContent = `${s.today_cash_ex || 0} E / ${s.active_craft_count || 0}单`;
+
+  const ao = lg.active_orders || [];
+  document.getElementById("active-orders-box").innerHTML = ao.length ? ao.map(o => `
+    <div style="padding:10px;background:#101520;border:1px solid var(--border);border-radius:9px;font-size:12.5px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <b>${esc(o.item_name)} <span style="color:var(--muted);font-weight:400;">(${o.base_source === "bought" ? "市集买入" : "自爆底材"})</span></b>
+        <span style="color:var(--gold-bright);">现估 ${o.latest_est_ex}E</span>
+      </div>
+      <div style="color:var(--muted);margin:4px 0;">底材成本/机会成本：<b>${o.base_opportunity_cost_ex}E</b> ｜ 已耗材料：<b>${o.total_material_cost_ex}E</b> (${(o.materials_used || []).length}步)</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+        <button class="btn sm" onclick="quickAddMat('${esc(o.order_id)}','崇高石')">+崇高</button>
+        <button class="btn sm" onclick="quickAddMat('${esc(o.order_id)}','遗存渎灵骨')">+遗存骨</button>
+        <button class="btn sm" onclick="quickAddMat('${esc(o.order_id)}','远古渎灵骨')">+远古骨</button>
+        <button class="btn sm" onclick="quickAddMat('${esc(o.order_id)}','深渊回响预兆')">+回响</button>
+        <button class="btn sm" onclick="quickAddMat('${esc(o.order_id)}','光明预兆')">+光明</button>
+        <button class="btn sm" onclick="editOrderBase('${esc(o.order_id)}','${esc(o.base_source)}',${o.base_opportunity_cost_ex})">改底材价</button>
+        <button class="btn emerald sm" onclick="manualSettleOrder('${esc(o.order_id)}')">✔ 手动核销</button>
+      </div>
+    </div>`).join("") : `<div style="color:var(--muted);text-align:center;padding:24px;">暂无在制工单（在游戏内按 <b>F7</b> 同步做装即自动创建）</div>`;
+
+  const rows = [
+    ...(lg.sold_orders || []).map(o => ({
+      ts: o.sold_at || o.updated_at || "", kind: "⚒️ 做装成交", name: o.item_name, price: o.sold_price_display || `${o.sold_price_ex}E`,
+      profit: `纯净利 ${o.craft_net_profit_ex >= 0 ? "+" : ""}${o.craft_net_profit_ex}E` + (o.base_source === "dropped" ? ` (落袋 +${o.total_cash_gain_ex}E)` : ""),
+      good: (o.craft_net_profit_ex || 0) >= 0,
+    })),
+    ...(lg.direct_sales || []).map(d => ({
+      ts: d.ts || "", kind: "🗺️ 打宝直卖", name: d.item_name, price: d.price_display || `${d.sold_ex}E`,
+      profit: `落袋 +${d.sold_ex}E`, good: true,
+    })),
+  ].sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+
+  document.getElementById("settled-sales-tbody").innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td>${esc(r.ts.slice(5, 16))}</td>
+      <td>${esc(r.kind)}</td>
+      <td>${esc(r.name)}</td>
+      <td style="color:var(--gold-bright);font-weight:700;">${esc(r.price)}</td>
+      <td style="color:${r.good ? "var(--emerald)" : "var(--crimson)"};font-weight:700;">${esc(r.profit)}</td>
+    </tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px;">暂无已成交记录（填好国服 Cookie 点击上方「同步国服官网成交历史」即可全自动入账）</td></tr>`;
 }
 
 async function recomputeAtlas(refreshMats) {
@@ -571,17 +708,34 @@ function renderSeasonAtlas(atlas) {
     </div>`).join("");
 
   const tierLbl = { starter: "🟢 小本金", mid: "🔵 中资本", endgame: "🔥 大资本" };
-  document.getElementById("radar-tbody").innerHTML = (atlas.profit_leaderboard || []).map(x => `
+  document.getElementById("radar-tbody").innerHTML = (atlas.profit_leaderboard || []).map(x => {
+    const rz = x.realized;
+    const rzHtml = rz
+      ? `<span style="color:${rz.avg_net_ex >= 0 ? "var(--emerald)" : "var(--crimson)"};font-weight:700;">均 ${rz.avg_net_ex >= 0 ? "+" : ""}${rz.avg_net_ex}E</span><div style="font-size:11px;color:var(--muted);">${rz.count}笔 · 胜率${rz.win_rate_pct}%</div>`
+      : `<span style="color:var(--muted);font-size:11.5px;">待实战积累</span>`;
+    return `
     <tr>
       <td style="font-weight:900;color:var(--gold-bright);">#${x.rank}</td>
       <td>${tierLbl[x.capital_tier] || esc(x.capital_tier)}<div style="font-size:11px;color:var(--muted);">≥${x.min_capital_div}D</div></td>
       <td><b>${esc(x.name)}</b><div style="font-size:11.5px;color:var(--cyan);">对应刷法：${esc(x.league_source)}</div></td>
       <td style="font-size:16px;font-weight:900;color:${x.profit_score >= 70 ? "var(--emerald)" : (x.profit_score >= 45 ? "var(--gold-bright)" : "var(--muted)")}">${x.profit_score}</td>
-      <td style="color:var(--emerald);font-weight:700;">+${x.avg_ev_ex} E<div style="font-size:11px;color:var(--muted);">(${x.avg_ev_div} D)</div></td>
-      <td>${x.avg_cost_ex} E</td>
-      <td style="font-weight:700;">${x.roi_pct}%</td>
-      <td style="color:${x.p_brick > 0.25 ? "var(--crimson)" : (x.p_brick > 0 ? "var(--amber)" : "var(--emerald)")}">${Math.round(x.p_brick * 100)}%</td>
-      <td style="max-width:340px;"><div style="font-size:12px;color:var(--gold);">${esc(x.best_slots)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(x.why)}</div></td>
+      <td style="color:var(--emerald);font-weight:700;">+${x.avg_ev_ex} E<div style="font-size:11px;color:var(--muted);">(${x.avg_ev_div} D · 炸${Math.round(x.p_brick * 100)}%)</div></td>
+      <td>底材 ${x.base_cost_ex ?? 0}E<div style="font-size:11px;color:var(--muted);">材料 ${x.avg_cost_ex}E</div></td>
+      <td>${Math.round((x.liquidity_factor || 0.85) * 100)}%</td>
+      <td>${rzHtml}</td>
+      <td style="max-width:300px;"><div style="font-size:12px;color:var(--gold);">${esc(x.best_slots)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(x.why)}</div></td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("farm-tbody").innerHTML = (atlas.farming_leaderboard || []).map(f => `
+    <tr>
+      <td style="font-weight:900;color:var(--gold-bright);">#${f.rank}</td>
+      <td><b>${esc(f.name)}</b></td>
+      <td style="color:var(--emerald);font-size:15px;font-weight:800;">${f.est_hourly_div} D/h</td>
+      <td>${f.est_hourly_ex} E/h</td>
+      <td>${esc(f.difficulty)} / ${esc(f.speed_req)}</td>
+      <td style="font-size:11.5px;color:var(--cyan);">${esc((f.key_drops || []).join(" · "))}</td>
+      <td style="font-size:12px;color:var(--muted);max-width:260px;">${esc(f.tip)}</td>
     </tr>`).join("");
 }
 
