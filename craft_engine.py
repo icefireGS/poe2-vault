@@ -206,6 +206,10 @@ def detect_self_upgrade(
         extra = ("，" + "、".join(gap_fixes[:2])) if gap_fixes else ""
         banner = f"✨ 建议自用：比当前 [{worn_name}] 高 +{score_delta} 分{extra}（别误卖！）"
 
+    reason_txt = banner or (
+        f"与当前角色 [{my_class}] 穿戴的 [{worn_name}] ({round(worn_score, 1)}分) 差值 {score_delta:+.1f} 分"
+        + ("（流派不匹配，建议卖货）" if arch_mismatch else "")
+    )
     return {
         "enabled": True,
         "char_name": ov.get("name", ""),
@@ -219,6 +223,7 @@ def detect_self_upgrade(
         "res_gaps": gaps,
         "gap_fixes": gap_fixes,
         "banner": banner,
+        "reason": reason_txt,
     }
 
 
@@ -240,8 +245,9 @@ class CraftEVEngine:
         affix_filter: str = "",  # "前缀" | "后缀" | ""
         min_tier_level_floor: int = 0,
         slot_group: str = "armour",
+        required_any_tags: set[str] | None = None,
     ) -> list[dict[str, Any]]:
-        """从 P2F 1.0 本地 17,323 词缀权重池中抽取该装备当前合法的候选新词缀分布。"""
+        """从 P2F 1.0 本地 17,323 词缀权重池中抽取该装备当前合法的候选新词缀分布（支持同质化标签过滤）。"""
         eff_ilvl = ilvl if ilvl > 0 else 80
         fallback_by_group = {
             "boots": "鞋子(str)", "armour": "护甲(str)", "weapon_attack": "双手锤",
@@ -268,6 +274,10 @@ class CraftEVEngine:
                         continue
                     if min_tier_level_floor > 0 and lvl < min_tier_level_floor and r.get("tier", 9) > 4:
                         continue
+                    if required_any_tags:
+                        r_tags = set(r.get("tags") or [])
+                        if not (r_tags & required_any_tags):
+                            continue
                     wt = float(r.get("weight") or 0.0)
                     if wt <= 0:
                         continue
@@ -277,12 +287,427 @@ class CraftEVEngine:
                         "level": lvl,
                         "weight": wt,
                         "affix_type": r.get("affix_type", ""),
+                        "tags": r.get("tags") or [],
                         "sample_text": self._materialize_mid_text(r["text"], r["mid"]),
                         "template": r["text"],
                     })
             if out:
                 break
         return out
+
+    def _resolve_special_mods(self, store: dict[str, list[dict[str, Any]]], mod_cat: str, slot_group: str) -> list[dict[str, Any]]:
+        fallback_by_group = {
+            "boots": "鞋子(str)", "armour": "护甲(str)", "weapon_attack": "双手锤",
+            "weapon_caster": "法杖", "amulet": "项链", "ring": "戒指", "belt": "腰带",
+            "quiver": "箭袋", "jewel": "戒指",
+        }
+        for c in (mod_cat, fallback_by_group.get(slot_group, "")):
+            if c and store.get(c):
+                return store[c]
+        return []
+
+    @staticmethod
+    def _bone_label_for_slot(slot_group: str) -> str:
+        if slot_group in ("amulet", "ring", "belt"):
+            return "锁骨"
+        if slot_group in ("weapon_attack", "weapon_caster", "quiver"):
+            return "颚骨"
+        if slot_group == "jewel":
+            return "头骨"
+        return "肋骨"
+
+    def _simulate_order_stat_step(
+        self,
+        item: dict[str, Any],
+        base_v0: float,
+        step_id: str,
+        step_name: str,
+        materials_desc: str,
+        cost_ex: float,
+        pool: list[dict[str, Any]],
+        k_choices: int = 3,
+        risk_tier: str = "low",
+        mode: str = "profit",
+        self_gap_fams: set[str] | None = None,
+        system_tag: str = "深渊",
+    ) -> dict[str, Any] | None:
+        """
+        深渊亵渎（3选1 / 叠加回响预兆6选1）精确顺序统计量闭式积分：
+        P(max_{1..k} V = v_i) = F_i^k - F_{i-1}^k，零蒙特卡洛误差，毫秒级完成！
+        """
+        total_w = sum(float(c.get("weight") or 1.0) for c in pool)
+        if total_w <= 0:
+            return None
+
+        base_mods = list(item.get("mods") or [])
+        scored_outcomes: list[tuple[float, float, float, str]] = []  # (prob, new_v, new_s, label)
+        # 按文本去重聚合权重
+        dedup: dict[str, dict[str, Any]] = {}
+        for c in pool:
+            st = self._materialize_mid_text(c["text"], float(c.get("mid") or 0))
+            if st not in dedup:
+                dedup[st] = {"text": st, "weight": float(c.get("weight") or 1.0), "family": c.get("family", "other"), "lich": c.get("lich", "")}
+            else:
+                dedup[st]["weight"] += float(c.get("weight") or 1.0)
+
+        for d in dedup.values():
+            p = d["weight"] / total_w
+            trial = dict(item)
+            trial["mods"] = base_mods + ["[渎灵]" + d["text"]]
+            sc = self.scorer.score_item(trial)
+            ns = float(sc["score"])
+            nv = max(base_v0, score_to_estimated_ex(ns, self.scorer.intel))
+            if mode == "self" and self_gap_fams and d["family"] in self_gap_fams:
+                nv = nv * 1.25 + 8.0
+            lich_s = f"/{d['lich']}" if d["lich"] else ""
+            scored_outcomes.append((p, nv, ns, f"[渎灵{lich_s}] {d['text']}"))
+
+        # 按价值升序排列计算精确顺序统计量分布
+        scored_outcomes.sort(key=lambda x: x[1])
+        cdf_prev = 0.0
+        exp_val = 0.0
+        p_profit = 0.0
+        p_loss = 0.0
+        downside_risk = 0.0
+        final_dist: list[tuple[float, float, float, str]] = []
+        for p, nv, ns, lbl in scored_outcomes:
+            cdf_cur = min(1.0, cdf_prev + p)
+            pk = (cdf_cur ** k_choices) - (cdf_prev ** k_choices)
+            cdf_prev = cdf_cur
+            if pk <= 1e-9:
+                continue
+            exp_val += pk * nv
+            if nv - base_v0 - cost_ex > 0.5:
+                p_profit += pk
+            else:
+                p_loss += pk
+                downside_risk += pk * max(0.0, base_v0 + cost_ex - nv)
+            final_dist.append((pk, nv, ns, f"{lbl} (选出率{pk*100:.1f}%)"))
+
+        ev_ex = round(exp_val - base_v0 - cost_ex, 1)
+        mat_roi = round(ev_ex / max(0.25, cost_ex), 3)
+        invested = max(1.0, base_v0 + cost_ex)
+        final_dist.sort(key=lambda x: x[1], reverse=True)
+        cum_p, top10_acc = 0.0, 0.0
+        for pk, nv, _, _ in final_dist:
+            take = min(pk, max(0.0, 0.10 - cum_p))
+            if take > 0:
+                top10_acc += take * nv
+                cum_p += take
+            if cum_p >= 0.10:
+                break
+        top10_val = round(top10_acc / max(1e-6, cum_p), 1) if cum_p > 0 else round(base_v0, 1)
+        highlights = [f"{lbl} → 估约 {int(round(v))}E" for _, v, _, lbl in final_dist[:3] if v > base_v0 + cost_ex + 2.0]
+        return {
+            "step_id": step_id,
+            "step_name": f"[{system_tag}] {step_name}",
+            "system": system_tag,
+            "risk_tier": risk_tier,
+            "materials": materials_desc,
+            "currency": materials_desc,
+            "cost_ex": round(cost_ex, 2),
+            "ev_ex": ev_ex,
+            "roi": mat_roi,
+            "p_profit": round(p_profit, 3),
+            "p_upgrade": round(p_profit, 3),
+            "p_loss": round(p_loss, 3),
+            "p_brick": 0.0,
+            "downside_risk_ex": round(downside_risk, 2),
+            "drawdown_ratio": round(downside_risk / invested, 3),
+            "worst_case_ex": round(max(0.0, base_v0 - cost_ex), 1),
+            "top10_value_ex": top10_val,
+            "craft_ratio": round(ev_ex / (downside_risk + 0.5), 2),
+            "hit_highlights": highlights,
+            "reason": f"{k_choices}选1精确期望 +{ev_ex}E；若出歪可用「光明预兆+剥离石」100%安全剥离渎灵词缀重来，不伤原有好词！" + (f" 顶级目标：{highlights[0]}" if highlights else ""),
+            "stop_rule": f"显现命中顶阶渎灵词缀即可收手；若不满意可用「光明预兆 + 剥离石」无损回退。",
+        }
+
+    def _simulate_magic_essence_steps(
+        self,
+        item: dict[str, Any],
+        base_v0: float,
+        mod_cat: str,
+        slot_group: str,
+        ilvl: int,
+        existing_fams: set[str],
+        mode: str = "profit",
+        self_gap_fams: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """蓝装→黄装 精华必出核心词缀（100% 确定性词缀，0 毁胚风险！）。"""
+        ess_list = self._resolve_special_mods(self.scorer.tier_index.essence_mods_by_cat, mod_cat, slot_group)
+        if not ess_list:
+            return []
+        base_mods = list(item.get("mods") or [])
+        best_by_name: dict[str, dict[str, Any]] = {}
+        for em in ess_list:
+            if int(em.get("level") or 0) > max(ilvl, 80):
+                continue
+            fam = str(em.get("family") or "other")
+            if fam in existing_fams and fam != "ele_res_single":
+                continue
+            ename = str(em.get("name") or "")
+            if not ename or "次级" in ename:
+                continue
+            st = self._materialize_mid_text(em["text"], float(em.get("mid") or 0))
+            trial = dict(item)
+            trial["rarity"] = "Rare"
+            trial["mods"] = base_mods + [st]
+            sc = self.scorer.score_item(trial)
+            nv = max(base_v0, score_to_estimated_ex(float(sc["score"]), self.scorer.intel))
+            if mode == "self" and self_gap_fams and fam in self_gap_fams:
+                nv = nv * 1.25 + 8.0
+            cost = self._mat_cost("高阶精华", 10.0) if ("强效" in ename or "高阶" in ename) else self._mat_cost("普通精华", 2.5)
+            ev_ex = round(nv - base_v0 - cost, 1)
+            if ev_ex <= 1.0:
+                continue
+            prev = best_by_name.get(ename)
+            if prev is None or ev_ex > prev["ev_ex"]:
+                best_by_name[ename] = {
+                    "step_id": f"essence_{ename}",
+                    "step_name": f"[精髓] {ename} 蓝升黄（100%必出：{st}）",
+                    "system": "精髓",
+                    "risk_tier": "low",
+                    "materials": f"{ename} ×1",
+                    "currency": f"{ename} ×1",
+                    "cost_ex": round(cost, 2),
+                    "ev_ex": ev_ex,
+                    "roi": round(ev_ex / max(0.25, cost), 3),
+                    "p_profit": 1.0,
+                    "p_upgrade": 1.0,
+                    "p_loss": 0.0,
+                    "p_brick": 0.0,
+                    "downside_risk_ex": 0.0,
+                    "drawdown_ratio": 0.0,
+                    "worst_case_ex": round(nv - cost, 1),
+                    "top10_value_ex": round(nv, 1),
+                    "craft_ratio": round(ev_ex / 0.5, 2),
+                    "hit_highlights": [f"100% 必出 [{st}] → 估约 {int(round(nv))}E"],
+                    "reason": f"比盲点富豪更稳！100% 确定写入 [{st}]，零随机失手风险，升级后还可再接深渊骨/崇高补满。",
+                    "stop_rule": "精华必出目标词缀后，视空槽情况接入深渊渎灵骨或同质化崇高预兆。",
+                }
+        ranked = sorted(best_by_name.values(), key=lambda x: x["ev_ex"], reverse=True)
+        return ranked[:2]
+
+    def _simulate_crystallisation_essence(
+        self,
+        item: dict[str, Any],
+        scored: dict[str, Any],
+        base_v0: float,
+        mod_cat: str,
+        slot_group: str,
+        ilvl: int,
+        existing_fams: set[str],
+        mode: str = "profit",
+        self_gap_fams: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """黄装：左/右旋结晶预兆 + 完美精华（只移除前/后缀之一，100% 必写指定顶阶精华词缀！）。"""
+        perf_list = self._resolve_special_mods(self.scorer.tier_index.perfect_essence_mods_by_cat, mod_cat, slot_group)
+        if not perf_list:
+            return []
+        mods_ev = (scored.get("breakdown") or {}).get("mod_evaluations") or []
+        side_mods: dict[str, list[dict[str, Any]]] = {"前缀": [], "后缀": []}
+        for m in mods_ev:
+            raw_t = str(m.get("text") or "")
+            if raw_t.startswith(("[符文]", "[基底]", "[附魔]", "[分裂]")):
+                continue
+            ev_t = self.scorer.tier_index.evaluate_mod_tier(re.sub(r"^\[[^\]]+\]\s*", "", raw_t), mod_cat, slot_group)
+            at = ev_t.get("affix_type")
+            if at in side_mods:
+                side_mods[at].append({"text": raw_t, "u_score": float(m.get("u_score") or 0.0), "family": m.get("family", "")})
+
+        out: list[dict[str, Any]] = []
+        base_mods = list(item.get("mods") or [])
+        for side, omen_name in (("前缀", "左旋结晶预兆"), ("后缀", "右旋结晶预兆")):
+            smods = side_mods[side]
+            if not smods:
+                continue
+            # 该侧必须至少有一条低价值废词才值得用结晶预兆定向狙击
+            bad_cnt = sum(1 for x in smods if x["u_score"] < 0.65)
+            if bad_cnt == 0:
+                continue
+            # 筛选能写到合适槽位的最强完美精华（排除深渊印记标记）
+            best_cand = None
+            omen_cost = self._mat_cost(omen_name, 35.0)
+            ess_cost = self._mat_cost("完美精华", 38.0)
+            total_cost = omen_cost + ess_cost
+            for pm in perf_list:
+                ename = str(pm.get("name") or "")
+                if not ename or "深渊精华" in ename:
+                    continue
+                if int(pm.get("level") or 0) > max(ilvl, 82):
+                    continue
+                fam = str(pm.get("family") or "other")
+                if fam in existing_fams and fam != "ele_res_single":
+                    continue
+                st = self._materialize_mid_text(pm["text"], float(pm.get("mid") or 0))
+                # 均匀遍历该侧被移除的每条词缀
+                exp_v = 0.0
+                p_profit = 0.0
+                p_brick = 0.0
+                downside = 0.0
+                worst_v = base_v0
+                best_v = 0.0
+                prob_each = 1.0 / len(smods)
+                for rem in smods:
+                    tmods = [x for x in base_mods if x != rem["text"]] + [st]
+                    trial = dict(item)
+                    trial["mods"] = tmods
+                    sc = self.scorer.score_item(trial)
+                    nv = score_to_estimated_ex(float(sc["score"]), self.scorer.intel)
+                    if mode == "self" and self_gap_fams and fam in self_gap_fams:
+                        nv = nv * 1.25 + 8.0
+                    exp_v += prob_each * nv
+                    if nv - base_v0 - total_cost > 0.5:
+                        p_profit += prob_each
+                    else:
+                        downside += prob_each * max(0.0, base_v0 + total_cost - nv)
+                    if rem["u_score"] >= 0.95 and nv < base_v0 * 0.78:
+                        p_brick += prob_each
+                    worst_v = min(worst_v, nv)
+                    best_v = max(best_v, nv)
+                ev_ex = round(exp_v - base_v0 - total_cost, 1)
+                if best_cand is None or ev_ex > best_cand["ev_ex"]:
+                    invested = max(1.0, base_v0 + total_cost)
+                    best_cand = {
+                        "step_id": f"cryst_{side}_{ename}",
+                        "step_name": f"[精髓×预兆] {omen_name} + {ename}（只剥{side}，100%写入：{st}）",
+                        "system": "精髓×预兆",
+                        "risk_tier": "low" if p_brick == 0.0 else "high",
+                        "materials": f"{omen_name} ×1 + {ename} ×1",
+                        "currency": f"{omen_name} ×1 + {ename} ×1",
+                        "cost_ex": round(total_cost, 2),
+                        "ev_ex": ev_ex,
+                        "roi": round(ev_ex / max(1.0, total_cost if p_brick == 0 else invested), 3),
+                        "p_profit": round(p_profit, 3),
+                        "p_upgrade": round(p_profit, 3),
+                        "p_loss": round(1.0 - p_profit, 3),
+                        "p_brick": round(p_brick, 3),
+                        "downside_risk_ex": round(downside, 2),
+                        "drawdown_ratio": round(downside / invested, 3),
+                        "worst_case_ex": round(max(0.0, worst_v - total_cost), 1),
+                        "top10_value_ex": round(best_v, 1),
+                        "craft_ratio": round(ev_ex / (downside + 1.0), 2),
+                        "hit_highlights": [f"只动{side}({len(smods)}条中{bad_cnt}条废词)，100%写入 [{st}] → 最高估约 {int(round(best_v))}E"],
+                        "reason": f"利用{omen_name}锁定只移除{side}，精准替换废词并必出顶阶精华词缀 [{st}]（误伤好词概率 {int(round(p_brick*100))}%）。",
+                        "stop_rule": "若只剩 1 条废词在该侧则 100% 无损狙击；若同侧有核心 T1 请评估回撤风险。",
+                    }
+            if best_cand and best_cand["ev_ex"] > 2.0:
+                out.append(best_cand)
+        return out
+
+    def _evaluate_normal_white_base(
+        self,
+        item: dict[str, Any],
+        scored: dict[str, Any],
+        base_v0: float,
+        mod_cat: str,
+        slot_group: str,
+        ilvl: int,
+        mode: str = "profit",
+        self_gap_fams: set[str] | None = None,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """白底材（Normal）多路径起手 EV：普通/高级/完美蜕变石、点金/左右旋炼金预兆、高价暗金机会石/机遇预兆！"""
+        low_c: list[dict[str, Any]] = []
+        high_c: list[dict[str, Any]] = []
+        bt = str(item.get("base_type") or item.get("name") or "")
+        prem_bases = self.scorer.intel.get("premium_bases") or {}
+        chance_targets = self.scorer.intel.get("chance_unique_targets") or {}
+        is_worthy = (ilvl >= 78) or (bt in prem_bases) or (bt in chance_targets)
+        if not is_worthy:
+            return low_c, high_c
+
+        # 1. 普通蜕变石（极低成本 0.05E 试水）
+        p_tr = self._candidate_pool(mod_cat, ilvl, set(), slot_group=slot_group)
+        s_tr = self._simulate_additive_step(
+            item, base_v0, "transmute_normal", "[白底起手] 蜕变石起手（极低成本试水出 T1 核心词）", "蜕变石 ×1",
+            self._mat_cost("蜕变石", 0.05), p_tr, new_rarity="Magic",
+            risk_tier="low", mode=mode, self_gap_fams=self_gap_fams,
+        )
+        if s_tr:
+            low_c.append(s_tr)
+
+        # 2. 高级蜕变石（最低词缀等级 44，过滤垃圾低阶）
+        p_gtr = self._candidate_pool(mod_cat, ilvl, set(), min_tier_level_floor=44, slot_group=slot_group)
+        s_gtr = self._simulate_additive_step(
+            item, base_v0, "greater_transmute", "[白底起手] 高级蜕变石（词缀等级≥44，高效筛 T1/T2 蓝胚）", "高级蜕变石 ×1",
+            self._mat_cost("高级蜕变石", 1.2), p_gtr or p_tr, new_rarity="Magic",
+            risk_tier="low", mode=mode, self_gap_fams=self_gap_fams,
+        )
+        if s_gtr:
+            low_c.append(s_gtr)
+
+        # 3. 完美蜕变石（最低词缀等级 70！ilvl 81/82 T0 底材狙击 T1 核心词最强起手）
+        if ilvl >= 78:
+            p_ptr = self._candidate_pool(mod_cat, ilvl, set(), min_tier_level_floor=70, slot_group=slot_group)
+            s_ptr = self._simulate_additive_step(
+                item, base_v0, "perfect_transmute", "[白底起手] 完美蜕变石（词缀等级≥70，直狙 T1 核心蓝底→再接精华）", "完美蜕变石 ×1",
+                self._mat_cost("完美蜕变石", 6.0), p_ptr or p_gtr or p_tr, new_rarity="Magic",
+                risk_tier="high", mode=mode, self_gap_fams=self_gap_fams,
+            )
+            if s_ptr:
+                high_c.append(s_ptr)
+
+        # 4. 传奇白底机会石 / 机遇预兆 + 机会石（如重革腰带→猎首、星芒护身符、君威长剑）
+        ct = chance_targets.get(bt)
+        if isinstance(ct, dict):
+            u_name = str(ct.get("unique_name") or "目标传奇")
+            u_val = float(ct.get("est_value_ex") or 400.0)
+            p_hit = float(ct.get("hit_prob") or 0.01)
+            c_orb = self._mat_cost("机会石", 12.0)
+            c_omen = self._mat_cost("机遇预兆", 18.0)
+            # 裸点机会石（失败摧毁底材）
+            ev_raw = round(p_hit * u_val - base_v0 - c_orb, 1)
+            invested = max(1.0, base_v0 + c_orb)
+            high_c.append({
+                "step_id": "chance_orb_raw",
+                "step_name": f"[白底搏暗金] 机会石直点（目标：{u_name}，估约 {int(u_val)}E）",
+                "system": "白底起手",
+                "risk_tier": "high",
+                "materials": "机会石 ×1",
+                "currency": "机会石 ×1",
+                "cost_ex": round(c_orb, 2),
+                "ev_ex": ev_raw,
+                "roi": round(ev_raw / invested, 3),
+                "p_profit": round(p_hit, 4),
+                "p_upgrade": round(p_hit, 4),
+                "p_loss": round(1.0 - p_hit, 4),
+                "p_brick": round(1.0 - p_hit, 4),
+                "downside_risk_ex": round((1.0 - p_hit) * invested, 2),
+                "drawdown_ratio": round(1.0 - p_hit, 3),
+                "worst_case_ex": 0.0,
+                "top10_value_ex": round(u_val, 1),
+                "craft_ratio": round(ev_raw / (invested + 1.0), 2),
+                "hit_highlights": [f"命中 [{u_name}] (约 {p_hit*100:.2f}%) → 估约 {int(u_val)}E"],
+                "reason": f"未命中将摧毁白底材；若该白底材本身昂贵（>{int(c_omen)}E），建议叠加「机遇预兆」防毁胚！",
+                "stop_rule": "单发博弈工艺，请控制单次投入预算。",
+            })
+            # 若白底本身价值高于机遇预兆，追加「机遇预兆 + 机会石」防摧毁方案
+            if base_v0 >= c_omen * 0.8:
+                ev_safe = round(p_hit * u_val + (1.0 - p_hit) * base_v0 - base_v0 - (c_orb + c_omen), 1)
+                high_c.append({
+                    "step_id": "chance_orb_omen",
+                    "step_name": f"[白底×预兆] 机遇预兆 + 机会石（防摧毁底材，博 {u_name}）",
+                    "system": "白底×预兆",
+                    "risk_tier": "high",
+                    "materials": "机遇预兆 ×1 + 机会石 ×1",
+                    "currency": "机遇预兆 ×1 + 机会石 ×1",
+                    "cost_ex": round(c_orb + c_omen, 2),
+                    "ev_ex": ev_safe,
+                    "roi": round(ev_safe / max(1.0, c_orb + c_omen), 3),
+                    "p_profit": round(p_hit, 4),
+                    "p_upgrade": round(p_hit, 4),
+                    "p_loss": round(1.0 - p_hit, 4),
+                    "p_brick": 0.0,
+                    "downside_risk_ex": round((1.0 - p_hit) * (c_orb + c_omen), 2),
+                    "drawdown_ratio": round((c_orb + c_omen) / max(1.0, base_v0 + c_orb + c_omen), 3),
+                    "worst_case_ex": round(max(0.0, base_v0 - c_orb - c_omen), 1),
+                    "top10_value_ex": round(u_val, 1),
+                    "craft_ratio": round(ev_safe / max(1.0, c_orb + c_omen), 2),
+                    "hit_highlights": [f"失败保留高价白底材，命中 [{u_name}] → 估约 {int(u_val)}E"],
+                    "reason": "机遇预兆保证未命中时不摧毁昂贵白底，把最大回撤锁定在材料费内。",
+                    "stop_rule": "仅当白底市价高于机遇预兆价格时使用。",
+                })
+        return low_c, high_c
 
     @staticmethod
     def _materialize_mid_text(template: str, mid: float) -> str:
@@ -384,10 +809,12 @@ class CraftEVEngine:
             "step_name": step_name,
             "risk_tier": risk_tier,
             "materials": materials_desc,
+            "currency": materials_desc,
             "cost_ex": round(cost_ex, 2),
             "ev_ex": ev_ex,
             "roi": mat_roi,
             "p_profit": round(p_profit, 3),
+            "p_upgrade": round(p_profit, 3),
             "p_loss": round(p_loss, 3),
             "p_brick": 0.0,
             "downside_risk_ex": round(downside_risk, 2),
@@ -396,6 +823,7 @@ class CraftEVEngine:
             "top10_value_ex": top10_val,
             "craft_ratio": craft_ratio,
             "hit_highlights": highlights,
+            "reason": ("核心命中目标：" + "；".join(highlights[:2])) if highlights else "低成本扩词，最大亏损仅封顶于单次材料费。",
             "stop_rule": f"出上方任一 T1/T2 协同词缀后，估价突破 {int(round(max(base_v0 * 1.6, base_v0 + cost_ex + 25)))}E 可评估停手出售。",
         }
 
@@ -527,22 +955,31 @@ class CraftEVEngine:
                 ),
             }
 
-        # 计算前后缀占用与合法候选池
+        # 计算前后缀占用、已有官方 tags（供同质化预兆过滤）与是否已有深渊渎灵词缀
         mod_cat = str(scored.get("mod_category") or "护甲(str)")
+        sg = str(scored.get("slot_group") or "armour")
         ilvl = int(item.get("ilvl") or 80)
         mods_ev = (scored.get("breakdown") or {}).get("mod_evaluations") or []
         existing_fams: set[str] = set()
+        existing_tags: set[str] = set()
+        has_desecrated = False
+        desecrated_mod_texts: list[str] = []
         prefix_cnt = 0
         suffix_cnt = 0
         for m in mods_ev:
             raw_t = str(m.get("text") or "")
             if raw_t.startswith(("[符文]", "[基底]", "[附魔]")):
                 continue
+            if raw_t.startswith("[渎灵]"):
+                has_desecrated = True
+                desecrated_mod_texts.append(raw_t)
             existing_fams.add(str(m.get("family") or ""))
-            # 借 tier_index 判定前后缀
             ev_t = self.scorer.tier_index.evaluate_mod_tier(
-                re.sub(r"^\[[^\]]+\]\s*", "", raw_t), mod_cat, str(scored.get("slot_group") or "armour")
+                re.sub(r"^\[[^\]]+\]\s*", "", raw_t), mod_cat, sg
             )
+            for tg in (ev_t.get("tags") or []):
+                if tg:
+                    existing_tags.add(str(tg))
             if ev_t.get("affix_type") == "前缀":
                 prefix_cnt += 1
             elif ev_t.get("affix_type") == "后缀":
@@ -553,8 +990,8 @@ class CraftEVEngine:
                 else:
                     suffix_cnt += 1
 
-        max_p = 1 if rarity.lower() == "magic" else (2 if scored.get("slot_group") == "jewel" else 3)
-        max_s = 1 if rarity.lower() == "magic" else (2 if scored.get("slot_group") == "jewel" else 3)
+        max_p = 1 if rarity.lower() == "magic" else (2 if sg == "jewel" else 3)
+        max_s = 1 if rarity.lower() == "magic" else (2 if sg == "jewel" else 3)
         open_p = max(0, max_p - prefix_cnt)
         open_s = max(0, max_s - suffix_cnt)
 
@@ -571,34 +1008,65 @@ class CraftEVEngine:
         low_candidates: list[dict[str, Any]] = []
         high_candidates: list[dict[str, Any]] = []
 
-        # === 枚举合法工艺方案并离线精确积分 ===
-        sg = str(scored.get("slot_group") or "armour")
-        if rarity.lower() == "magic":
+        # === 枚举全套 1.0 多系统工艺方案（白蓝底材 × 精髓 × 预兆 × 深渊）并离线精确积分 ===
+        if rarity.lower() == "normal":
+            nl, nh = self._evaluate_normal_white_base(item, scored, v0, mod_cat, sg, ilvl, mode=mode, self_gap_fams=self_gap_fams)
+            low_candidates.extend(nl)
+            high_candidates.extend(nh)
+
+        elif rarity.lower() == "magic":
             if open_p + open_s > 0:
                 af = "前缀" if open_p > 0 else "后缀"
                 p_aug = self._candidate_pool(mod_cat, ilvl, existing_fams, affix_filter=af, slot_group=sg)
                 s_aug = self._simulate_additive_step(
-                    item, v0, "aug_magic", f"增幅石补第2词缀（空{af}）", "增幅石 ×1",
+                    item, v0, "aug_magic", f"[蓝底扩词] 增幅石补第2词缀（空{af}）", "增幅石 ×1",
                     self._mat_cost("增幅石", 0.08), p_aug, new_rarity="Magic",
                     risk_tier="low", mode=mode, self_gap_fams=self_gap_fams
                 )
                 if s_aug:
                     low_candidates.append(s_aug)
+                # 高级/完美增幅石（最低词缀等级 44 / 70，对 T1 单词神胚狙击第二条 T1）
+                if base_score >= 45 or ilvl >= 80:
+                    p_paug = self._candidate_pool(mod_cat, ilvl, existing_fams, affix_filter=af, min_tier_level_floor=70, slot_group=sg)
+                    s_paug = self._simulate_additive_step(
+                        item, v0, "perfect_aug", f"[蓝底扩词] 完美增幅石补{af}（词缀等级≥70，直狙双 T1 蓝胚）", "完美增幅石 ×1",
+                        self._mat_cost("完美增幅石", 8.0), p_paug or p_aug, new_rarity="Magic",
+                        risk_tier="low" if v0 >= 60 else "high", mode=mode, self_gap_fams=self_gap_fams
+                    )
+                    if s_paug:
+                        (low_candidates if s_paug["risk_tier"] == "low" else high_candidates).append(s_paug)
 
-            # 富豪升级（蓝 -> 黄，0 毁胚风险！）
+            # 1) 精华蓝升黄（100% 定向出指定核心词，通常远胜盲点富豪！）
+            ess_steps = self._simulate_magic_essence_steps(item, v0, mod_cat, sg, ilvl, existing_fams, mode=mode, self_gap_fams=self_gap_fams)
+            low_candidates.extend(ess_steps)
+
+            # 2) 普通富豪石（0 毁胚风险）
             p_reg = self._candidate_pool(mod_cat, ilvl, existing_fams, slot_group=sg)
             s_reg = self._simulate_additive_step(
-                item, v0, "regal_upgrade", "富豪石升级为稀有（零毁胚稳步扩词）", "富豪石 ×1",
+                item, v0, "regal_upgrade", "[蓝升黄] 富豪石升级为稀有（零毁胚稳步扩词）", "富豪石 ×1",
                 self._mat_cost("富豪石", 0.35), p_reg, new_rarity="Rare",
                 risk_tier="low", mode=mode, self_gap_fams=self_gap_fams
             )
             if s_reg:
                 low_candidates.append(s_reg)
 
-            # 高级富豪石（更高阶保底，中高成本冲顶）
-            p_greg = self._candidate_pool(mod_cat, ilvl, existing_fams, min_tier_level_floor=55, slot_group=sg)
+            # 3) 同质化加冕预兆 + 富豪石（只出与现有词缀同 Tag 类型词缀，大幅提升同流派协同命中率！）
+            if existing_tags:
+                p_hreg = self._candidate_pool(mod_cat, ilvl, existing_fams, slot_group=sg, required_any_tags=existing_tags)
+                if p_hreg and len(p_hreg) < len(p_reg):
+                    s_hreg = self._simulate_additive_step(
+                        item, v0, "homog_regal", f"[预兆组合] 同质化加冕预兆 + 富豪石（锁定同标签：{','.join(list(existing_tags)[:3])}）",
+                        "同质化加冕预兆 ×1 + 富豪石 ×1",
+                        self._mat_cost("同质化加冕预兆", 28.0) + self._mat_cost("富豪石", 0.35), p_hreg, new_rarity="Rare",
+                        risk_tier="low" if v0 >= 120 else "high", mode=mode, self_gap_fams=self_gap_fams
+                    )
+                    if s_hreg:
+                        (low_candidates if s_hreg["risk_tier"] == "low" else high_candidates).append(s_hreg)
+
+            # 4) 高级/完美富豪石（高保底冲顶）
+            p_greg = self._candidate_pool(mod_cat, ilvl, existing_fams, min_tier_level_floor=50, slot_group=sg)
             s_greg = self._simulate_additive_step(
-                item, v0, "greater_regal", "高级富豪石升级（过滤低阶词缀冲双 T1/T2）", "高级富豪石 ×1",
+                item, v0, "greater_regal", "[蓝升黄] 高级/完美富豪石升级（过滤低阶冲顶）", "高级富豪石 ×1",
                 self._mat_cost("高级富豪石", 3.5), p_greg or p_reg, new_rarity="Rare",
                 risk_tier="high", mode=mode, self_gap_fams=self_gap_fams
             )
@@ -607,21 +1075,89 @@ class CraftEVEngine:
 
         elif rarity.lower() == "rare":
             if open_p + open_s > 0:
-                # 1. 普通崇高石补空位（极低成本 1E，零毁胚！）
                 af = "前缀" if (open_p > 0 and open_s == 0) else ("后缀" if (open_s > 0 and open_p == 0) else "")
                 p_ex = self._candidate_pool(mod_cat, ilvl, existing_fams, affix_filter=af, slot_group=sg)
+
+                # 1. 普通崇高石补空位（极低成本 1E，零毁胚）
                 s_ex = self._simulate_additive_step(
-                    item, v0, "exalt_slam", f"崇高石补空位（当前空{open_p}前{open_s}后）", "崇高石 ×1",
+                    item, v0, "exalt_slam", f"[基础通货] 崇高石补空位（当前空{open_p}前{open_s}后）", "崇高石 ×1",
                     self._mat_cost("崇高石", 1.0), p_ex, risk_tier="low", mode=mode, self_gap_fams=self_gap_fams
                 )
                 if s_ex:
                     low_candidates.append(s_ex)
 
-                # 2. 左旋/右旋崇高预兆（定向补前缀或后缀）
+                # 2. 深渊亵渎系统（遗存/远古骨 3选1 + 深渊回响预兆 6选1 + 左/右旋死灵预兆 + 三巫妖预兆）
+                if not has_desecrated:
+                    des_raw = self._resolve_special_mods(self.scorer.tier_index.desecrated_mods_by_cat, mod_cat, sg)
+                    des_pool = [
+                        d for d in des_raw
+                        if int(d.get("level") or 0) <= max(ilvl, 82)
+                        and (not af or d.get("affix_type") == af)
+                        and (str(d.get("family") or "other") not in existing_fams or d.get("family") == "ele_res_single")
+                    ]
+                    bone_lbl = self._bone_label_for_slot(sg)
+                    if des_pool:
+                        # 2a. 遗存骨 3 选 1（极高性价比、0 毁胚，不满意还能用光明预兆无损剥离！）
+                        s_bone = self._simulate_order_stat_step(
+                            item, v0, "abyss_preserved_bone",
+                            f"遗存{bone_lbl}亵渎（3选1，性价比远超盲点崇高）", f"遗存{bone_lbl} ×1",
+                            self._mat_cost("遗存渎灵骨", 5.0), des_pool, k_choices=3,
+                            risk_tier="low", mode=mode, self_gap_fams=self_gap_fams, system_tag="深渊"
+                        )
+                        if s_bone:
+                            low_candidates.append(s_bone)
+
+                        # 2b. 远古骨 + 深渊回响预兆（6 选 1 + 词缀等级≥40，顶配追梦必看！）
+                        anc_pool = [d for d in des_pool if int(d.get("level") or 0) >= 40] or des_pool
+                        s_echo = self._simulate_order_stat_step(
+                            item, v0, "abyss_ancient_echo",
+                            f"远古{bone_lbl} + 深渊回响预兆（6选1高阶保底，可配光明预兆循环重做）",
+                            f"远古{bone_lbl} ×1 + 深渊回响预兆 ×1",
+                            self._mat_cost("远古渎灵骨", 28.0) + self._mat_cost("深渊回响预兆", 22.0),
+                            anc_pool, k_choices=6,
+                            risk_tier="low" if v0 >= 180 else "high", mode=mode, self_gap_fams=self_gap_fams, system_tag="深渊×预兆"
+                        )
+                        if s_echo:
+                            (low_candidates if s_echo["risk_tier"] == "low" else high_candidates).append(s_echo)
+
+                        # 2c. 武器/珠宝额外支持三巫妖阵营定向预兆（黑血/领主/至高预兆）
+                        if sg in ("weapon_attack", "weapon_caster", "jewel"):
+                            lich_names = {"kurgal": "黑血预兆(古加尔)", "amanamu": "领主预兆(阿曼娜姆)", "ulaman": "至高预兆(乌拉曼)"}
+                            best_lich = None
+                            for lk, l_omen in lich_names.items():
+                                lpool = [d for d in anc_pool if d.get("lich") == lk]
+                                if not lpool:
+                                    continue
+                                s_l = self._simulate_order_stat_step(
+                                    item, v0, f"abyss_lich_{lk}",
+                                    f"{l_omen} + 遗存{bone_lbl}（定向锁定巫妖专属词池3选1）",
+                                    f"{l_omen} ×1 + 遗存{bone_lbl} ×1",
+                                    self._mat_cost("巫妖定向预兆(黑血/领主/至高)", 30.0) + self._mat_cost("遗存渎灵骨", 5.0),
+                                    lpool, k_choices=3, risk_tier="high", mode=mode, self_gap_fams=self_gap_fams, system_tag="深渊×巫妖预兆"
+                                )
+                                if s_l and (best_lich is None or s_l["ev_ex"] > best_lich["ev_ex"]):
+                                    best_lich = s_l
+                            if best_lich:
+                                high_candidates.append(best_lich)
+
+                # 3. 同质化崇高预兆 + 崇高石（利用已有官方标签收窄词池！）
+                if existing_tags:
+                    p_hex = self._candidate_pool(mod_cat, ilvl, existing_fams, affix_filter=af, slot_group=sg, required_any_tags=existing_tags)
+                    if p_hex and len(p_hex) < len(p_ex):
+                        s_hex = self._simulate_additive_step(
+                            item, v0, "homog_exalt", f"[预兆组合] 同质化崇高预兆 + 崇高石（仅抽同标签：{','.join(list(existing_tags)[:3])}）",
+                            "同质化崇高预兆 ×1 + 崇高石 ×1",
+                            self._mat_cost("同质化崇高预兆", 42.0) + self._mat_cost("崇高石", 1.0), p_hex,
+                            risk_tier="low" if v0 >= 160 else "high", mode=mode, self_gap_fams=self_gap_fams
+                        )
+                        if s_hex:
+                            (low_candidates if s_hex["risk_tier"] == "low" else high_candidates).append(s_hex)
+
+                # 4. 左旋/右旋崇高预兆（定向补前缀或后缀）
                 if open_p > 0 and open_s > 0:
                     p_pre = self._candidate_pool(mod_cat, ilvl, existing_fams, affix_filter="前缀", slot_group=sg)
                     s_pre = self._simulate_additive_step(
-                        item, v0, "omen_exalt_prefix", "左旋崇高预兆 + 崇高石（定向补前缀）", "左旋崇高预兆 ×1 + 崇高石 ×1",
+                        item, v0, "omen_exalt_prefix", "[预兆定向] 左旋崇高预兆 + 崇高石（只补前缀）", "左旋崇高预兆 ×1 + 崇高石 ×1",
                         self._mat_cost("左旋崇高预兆", 18.0) + self._mat_cost("崇高石", 1.0), p_pre,
                         risk_tier="low" if v0 >= 80 else "high", mode=mode, self_gap_fams=self_gap_fams
                     )
@@ -630,30 +1166,65 @@ class CraftEVEngine:
 
                     p_suf = self._candidate_pool(mod_cat, ilvl, existing_fams, affix_filter="后缀", slot_group=sg)
                     s_suf = self._simulate_additive_step(
-                        item, v0, "omen_exalt_suffix", "右旋崇高预兆 + 崇高石（定向补后缀）", "右旋崇高预兆 ×1 + 崇高石 ×1",
+                        item, v0, "omen_exalt_suffix", "[预兆定向] 右旋崇高预兆 + 崇高石（只补后缀）", "右旋崇高预兆 ×1 + 崇高石 ×1",
                         self._mat_cost("右旋崇高预兆", 18.0) + self._mat_cost("崇高石", 1.0), p_suf,
                         risk_tier="low" if v0 >= 80 else "high", mode=mode, self_gap_fams=self_gap_fams
                     )
                     if s_suf:
                         (low_candidates if s_suf["risk_tier"] == "low" else high_candidates).append(s_suf)
 
-                # 3. 高级崇高石（过滤低阶词缀，冲顶 T1/T2）
-                p_gex = self._candidate_pool(mod_cat, ilvl, existing_fams, affix_filter=af, min_tier_level_floor=60, slot_group=sg)
+                # 5. 高级/完美崇高石（过滤低阶冲顶 T1/T2）
+                p_gex = self._candidate_pool(mod_cat, ilvl, existing_fams, affix_filter=af, min_tier_level_floor=50, slot_group=sg)
                 s_gex = self._simulate_additive_step(
-                    item, v0, "greater_exalt", "高级崇高石补位（高保底 T 阶冲顶）", "高级崇高石 ×1",
+                    item, v0, "greater_exalt", "[进阶通货] 高级/完美崇高石补位（高保底 T 阶冲顶）", "高级崇高石 ×1",
                     self._mat_cost("高级崇高石", 12.0), p_gex or p_ex,
                     risk_tier="high", mode=mode, self_gap_fams=self_gap_fams
                 )
                 if s_gex:
                     high_candidates.append(s_gex)
 
-            # 4. 消减预兆洗废词（仅当不处于穿戴防毁保护时）
+            # 6. 若已有渎灵词缀且洗歪 -> 光明预兆 + 剥离石（100% 只剥渎灵词缀，零毁胚安全重做循环！）
+            if has_desecrated and desecrated_mod_texts and base_score >= 55:
+                c_light = self._mat_cost("光明预兆", 35.0) + self._mat_cost("剥离石", 15.0)
+                low_des = [m for m in mods_ev if str(m.get("text") or "") in desecrated_mod_texts and float(m.get("u_score") or 0) < 0.7]
+                if low_des:
+                    low_candidates.append({
+                        "step_id": "omen_of_light_reset",
+                        "step_name": f"[深渊安全循环] 光明预兆 + 剥离石（100%只剥渎灵废词 [{low_des[0].get('text')}]，零毁胚重做）",
+                        "system": "深渊×预兆",
+                        "risk_tier": "low",
+                        "materials": "光明预兆 ×1 + 剥离石 ×1",
+                        "currency": "光明预兆 ×1 + 剥离石 ×1",
+                        "cost_ex": round(c_light, 2),
+                        "ev_ex": round(max(12.0, v0 * 0.25 - c_light), 1),
+                        "roi": round(max(0.2, (v0 * 0.25 - c_light) / max(1.0, c_light)), 3),
+                        "p_profit": 0.75,
+                        "p_upgrade": 0.75,
+                        "p_loss": 0.25,
+                        "p_brick": 0.0,
+                        "downside_risk_ex": round(c_light * 0.25, 2),
+                        "drawdown_ratio": round(c_light / max(1.0, v0 + c_light), 3),
+                        "worst_case_ex": round(max(0.0, v0 - c_light), 1),
+                        "top10_value_ex": round(v0 * 1.8, 1),
+                        "craft_ratio": 1.2,
+                        "hit_highlights": ["100% 只移除渎灵词缀，绝不伤其他核心 T1，随后重新上骨头+回响冲顶！"],
+                        "reason": "当前渎灵词缀拖后腿；用光明预兆+剥离石无损清空渎灵槽，再上远古骨+深渊回响重抽 6 选 1。",
+                        "stop_rule": "仅对底子本身价值 > 150E 的高配半成品使用此安全循环。",
+                    })
+
+            # 7. 左/右旋结晶预兆 + 完美精华（只剥前/后缀之一并必写顶阶精华词！）
+            if not (mode == "self" and is_currently_worn):
+                cryst_steps = self._simulate_crystallisation_essence(item, scored, v0, mod_cat, sg, ilvl, existing_fams, mode=mode, self_gap_fams=self_gap_fams)
+                for cs in cryst_steps:
+                    (low_candidates if cs["risk_tier"] == "low" else high_candidates).append(cs)
+
+            # 8. 消减预兆洗废词（仅当不处于穿戴防毁保护时）
             if not (mode == "self" and is_currently_worn):
                 s_whit = self._simulate_whittling_gamble(item, scored, v0, mod_cat, ilvl, existing_fams)
                 if s_whit:
                     high_candidates.append(s_whit)
 
-            # 5. 满词成品瓦尔冲顶（仅高风险层，且非当前唯一穿戴主装）
+            # 9. 满词成品瓦尔冲顶（仅高风险层，且非当前唯一穿戴主装）
             if open_p == 0 and open_s == 0 and base_score >= 62 and not (mode == "self" and is_currently_worn):
                 high_candidates.append(self._simulate_vaal_gamble(v0, base_score))
 
@@ -716,13 +1287,18 @@ class CraftEVEngine:
             {
                 "available": True,
                 "best": best_low,
-                "alternatives": low_candidates[1:3],
+                "options": low_candidates[:4],
+                "alternatives": low_candidates[1:4],
+                "stop_loss": best_low.get("stop_rule", ""),
                 "advice": f"推荐【{best_low['step_name']}】（成本 {best_low['cost_ex']}E，期望净利 +{best_low['ev_ex']}E，最大亏损封顶 {best_low['cost_ex']}E，0 毁胚风险）。",
             }
             if low_pass and best_low else
             {
                 "available": False,
                 "best": best_low,
+                "options": low_candidates[:3],
+                "alternatives": low_candidates[1:3],
+                "stop_loss": best_low.get("stop_rule", "") if best_low else "",
                 "advice": (
                     f"当前无达标低风险稳收益工艺（最优试算 {best_low['step_name']} 期望净利 {best_low['ev_ex']}E，低于门槛），建议直接按成品上架或止损。"
                     if best_low else "当前无空词缀或低风险加法工艺可用，建议直接按成品定价出售。"
@@ -734,7 +1310,9 @@ class CraftEVEngine:
             {
                 "available": True,
                 "best": best_high,
-                "alternatives": high_candidates[1:3],
+                "options": high_candidates[:4],
+                "alternatives": high_candidates[1:4],
+                "stop_loss": best_high.get("stop_rule", ""),
                 "advice": (
                     f"可选冲顶【{best_high['step_name']}】（成本 {best_high['cost_ex']}E，期望净利 +{best_high['ev_ex']}E，"
                     f"前10%冲顶可值 {int(round(best_high['top10_value_ex']))}E；⚠️ 毁胚率 {int(round(best_high['p_brick']*100))}%，最坏残值 {best_high['worst_case_ex']}E）。"
@@ -744,6 +1322,9 @@ class CraftEVEngine:
             {
                 "available": False,
                 "best": best_high,
+                "options": high_candidates[:3],
+                "alternatives": high_candidates[1:3],
+                "stop_loss": best_high.get("stop_rule", "") if best_high else "",
                 "advice": (
                     f"⚠️ 当前不建议搏高风险工艺（{best_high['step_name']} 期望净利 {best_high['ev_ex']}E / 冲顶倍数不足，属亏钱盲赌），请走稳健层或见好就收！"
                     if best_high else "当前无正期望高风险冲顶方案，建议见好就收直接出售。"
@@ -755,13 +1336,21 @@ class CraftEVEngine:
             "ok": True,
             "mode": mode,
             "scored": scored,
-            "affix_slots": {"prefix": prefix_cnt, "suffix": suffix_cnt, "open_prefix": open_p, "open_suffix": open_s},
+            "current_score": scored.get("score", 0.0),
+            "current_grade": scored.get("grade", "D"),
+            "affix_slots": {
+                "prefix": prefix_cnt, "suffix": suffix_cnt,
+                "prefixes": prefix_cnt, "suffixes": suffix_cnt,
+                "max_prefix": max_p, "max_suffix": max_s,
+                "open_prefix": open_p, "open_suffix": open_s,
+            },
             "current_value_ex": round(v0, 1),
             "is_craft_candidate": is_craft_candidate,
             "craft_badge": craft_badge,
             "self_upgrade": self_info,
             "pivot_to_sell_alert": pivot_to_sell_alert,
             "craft_vs_buy_alert": craft_vs_buy_alert,
+            "craft_vs_buy": {"recommend_craft": (not bool(craft_vs_buy_alert)), "note": craft_vs_buy_alert},
             "low_risk_tier": low_tier_out,
             "high_risk_tier": high_tier_out,
         }

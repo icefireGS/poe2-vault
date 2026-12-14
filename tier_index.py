@@ -210,6 +210,10 @@ class Poe2TierIndex:
         self.p2f_root = Path(p2f_root)
         # tiers_by_cat_fam[(category, canonical_family)] -> list of tier dicts sorted T1..Tn
         self.tiers_by_cat_fam: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+        # 1.0 多系统做装专用词池：精华(937) / 完美与腐化精华(407) / 深渊渎灵(560)
+        self.essence_mods_by_cat: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        self.perfect_essence_mods_by_cat: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        self.desecrated_mods_by_cat: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self.cat_avg_weight: dict[str, float] = {}
         self.bases_by_name: dict[str, dict[str, Any]] = {}
         self.base_percentiles: dict[str, float] = {}
@@ -231,19 +235,66 @@ class Poe2TierIndex:
                         m = json.loads(line)
                     except Exception:
                         continue
-                    if m.get("source_key") != "normal":
-                        continue
+                    sk = str(m.get("source_key") or "")
                     cat = str(m.get("category") or "")
                     txt = str(m.get("text") or "")
                     if not cat or not txt:
                         continue
                     cfam = classify_canonical_family(txt)
-                    if cfam == "other":
-                        continue
                     lo, hi, mid = _extract_range_midpoint(txt)
                     lvl = int(m.get("level") or 0)
-                    wt = float(m.get("weight") or 1000.0)
                     atype = str(m.get("affix_type") or "")
+                    m_tags = [str(t) for t in (m.get("tags") or []) if t]
+
+                    if sk == "essence":
+                        self.essence_mods_by_cat[cat].append({
+                            "name": str(m.get("name") or ""),
+                            "affix_type": atype,
+                            "level": lvl,
+                            "text": txt,
+                            "lo": lo, "hi": hi, "mid": mid,
+                            "family": cfam,
+                            "tags": m_tags,
+                            "mod_family": m.get("mod_family") or [],
+                        })
+                        continue
+                    if sk == "perfect_essence":
+                        self.perfect_essence_mods_by_cat[cat].append({
+                            "name": str(m.get("name") or ""),
+                            "affix_type": atype,
+                            "level": lvl,
+                            "text": txt,
+                            "lo": lo, "hi": hi, "mid": mid,
+                            "family": cfam,
+                            "tags": m_tags,
+                            "mod_family": m.get("mod_family") or [],
+                        })
+                        continue
+                    if sk == "desecrated":
+                        lich = ""
+                        for lt in ("amanamu", "ulaman", "kurgal"):
+                            if lt in [t.lower() for t in m_tags]:
+                                lich = lt
+                                break
+                        self.desecrated_mods_by_cat[cat].append({
+                            "name": str(m.get("name") or ""),
+                            "affix_type": atype,
+                            "level": lvl,
+                            "text": txt,
+                            "lo": lo, "hi": hi, "mid": mid,
+                            "family": cfam,
+                            "tags": m_tags,
+                            "lich": lich,
+                            "weight": max(1.0, float(m.get("weight") or 100.0)),
+                            "mod_family": m.get("mod_family") or [],
+                        })
+                        continue
+
+                    if sk != "normal":
+                        continue
+                    if cfam == "other":
+                        continue
+                    wt = float(m.get("weight") or 1000.0)
                     if wt > 0:
                         weight_acc[cat].append(wt)
                     dedup_key = (lvl, txt)
@@ -256,6 +307,7 @@ class Poe2TierIndex:
                             "lo": lo,
                             "hi": hi,
                             "mid": mid,
+                            "tags": m_tags,
                             "mod_family": m.get("mod_family") or [],
                         }
             for cat, wts in weight_acc.items():
@@ -448,6 +500,7 @@ class Poe2TierIndex:
                 "weight": best["weight"],
                 "avg_weight": round(avg_w, 1),
                 "affix_type": best["affix_type"],
+                "tags": best.get("tags") or [],
                 "source": f"p2f_db:{cat_lookup}",
             }
 
