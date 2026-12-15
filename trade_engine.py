@@ -347,19 +347,21 @@ class VaultMarketManager:
         out: dict[str, Any] = {}
         for k, ts in fmap.items():
             hrs = round(_hours_since(str(ts)), 1)
+            eff_ttl = 0.5 if k == "currency_rates" else ttl
             out[k] = {
                 "updated_at": ts,
                 "age_hours": hrs,
-                "stale": hrs >= ttl,
+                "stale": hrs >= eff_ttl,
             }
-        return {"ttl_hours": ttl, "categories": out}
+        return {"ttl_hours": ttl, "currency_ttl_hours": 0.5, "categories": out}
 
     def check_stale_categories(self, required_keys: list[str]) -> list[str]:
         ttl = float(self.scorer.intel.get("freshness_ttl_hours") or 72.0)
         fmap = self.scorer.intel.get("freshness_map") or {}
         stale = []
         for k in dict.fromkeys(required_keys):
-            if _hours_since(str(fmap.get(k) or "")) >= ttl:
+            eff_ttl = 0.5 if k == "currency_rates" else ttl
+            if _hours_since(str(fmap.get(k) or "")) >= eff_ttl:
                 stale.append(k)
         return stale
 
@@ -374,111 +376,100 @@ class VaultMarketManager:
         on_progress: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
         """
-        3 天按需保鲜引擎：仅对过期（或 force=True）的部位/材料执行轻量分层抽样 + 挂单消失率复查！
+        按需保鲜引擎：
+        - 通货汇率与 565+ 种 1.0 做装材料（currency_rates / crafting_materials）：优先通过 poecurrency.top 国服实时盘口 0.3s 极速同步（30 分钟保鲜，免 Cookie）；
+        - 装备部位行情：3 天按需保鲜，仅对过期（或 force=True）的部位执行轻量分层抽样 + 挂单消失率复查！
         """
         targets = list(dict.fromkeys(categories)) if force else self.check_stale_categories(categories)
         if not targets:
-            return {"ok": True, "refreshed": [], "message": "所涉行情均在 3 天保鲜期内，无需拉取市集。"}
-
-        if not self.trade.cookie:
-            return {"ok": False, "refreshed": [], "stale": targets, "error": "尚未配置国服市集 Cookie，无法在线刷新行情（当前使用本地行情缓存继续工作）。"}
+            return {"ok": True, "refreshed": [], "message": "所涉行情均在保鲜期内，无需拉取市集。"}
 
         refreshed: list[str] = []
         notes: list[str] = []
         fmap = self.scorer.intel.setdefault("freshness_map", {})
 
-        # A. 刷新通货汇率与关键做装材料
+        # A. 刷新通货汇率与 565+ 种 1.0 做装材料（优先 poecurrency.top 国服实时盘口，免 Cookie、零限速）
         if "currency_rates" in targets or "crafting_materials" in targets:
             if on_progress:
-                on_progress("正在刷新国服实时通货汇率与做装材料价...")
-            anchors = [
-                ("神圣石", "divine_to_exalted", 10, 5000),
-                ("混沌石", "chaos_to_exalted", 1, 100),
-                ("剥离石", "annul_to_exalted", 2, 300),
-                ("瓦尔宝珠", "vaal_to_exalted", 1, 50),
-            ]
-            # 1.0 高频核心做装材料（仅在刷新 crafting_materials 时拉取，且遵守限速控频）
-            mat_anchors = [
-                ("高级崇高石", "高级崇高石"),
-                ("破溃宝珠", "破溃宝珠"),
-                ("赤红之铁", "赤红之铁"),
-                ("猩红之皮", "猩红之皮"),
-                ("赤红之金", "赤红之金"),
-                ("遗存颚骨", "遗存渎灵骨"),
-                ("远古颚骨", "远古渎灵骨"),
-                ("深渊回响预兆", "深渊回响预兆"),
-                ("光明预兆", "光明预兆"),
-                ("左旋结晶预兆", "左旋结晶预兆"),
-                ("右旋结晶预兆", "右旋结晶预兆"),
-                ("同质化崇高预兆", "同质化崇高预兆"),
-                ("催化崇高预兆", "催化崇高预兆"),
-                ("约马克之献祭宝珠", "约马克之献祭宝珠"),
-                ("建筑师宝珠", "建筑师宝珠"),
-            ]
-            eco = self.scorer.intel.setdefault("economy", {})
-            mats = self.scorer.intel.setdefault("crafting_materials_ex", {})
-            for cname, eco_key, min_e, max_e in anchors:
-                try:
-                    p = {
-                        "query": {
-                            "status": {"option": "any"},
-                            "type": cname,
-                            "filters": {"trade_filters": {"disabled": False, "filters": {"collapse": {"option": "true"}, "price": {"option": "exalted", "min": min_e}}}},
-                        },
-                        "sort": {"price": "asc"},
-                    }
-                    r = self.trade.search_and_fetch(p, fetch_limit=10)
-                    vals = [
-                        float(row["listing"]["price"]["amount"])
-                        for row in r["listings"]
-                        if row.get("listing", {}).get("price", {}).get("currency") == "exalted"
-                        and min_e <= float(row["listing"]["price"]["amount"]) <= max_e
-                    ]
-                    if len(vals) >= 3:
-                        vals.sort()
-                        med = round(vals[len(vals) // 2], 2)
-                        eco[eco_key] = med
-                        if cname in mats:
-                            mats[cname] = med
-                        notes.append(f"{cname}={med}E")
-                except Exception:
-                    continue
-            if "crafting_materials" in targets:
-                div_rate_cur = float(eco.get("divine_to_exalted") or 120.0)
-                for q_name, mat_key in mat_anchors:
+                on_progress("正在同步国服实时通货汇率与 1.0 做装材料盘口 (poecurrency.top)...")
+            synced_via_board = False
+            try:
+                import currency_rates as _cr
+                sync_res = _cr.sync_cn_currency_rates(
+                    intel_dict=self.scorer.intel,
+                    max_age_sec=1800,
+                    force=True,
+                    save=True,
+                )
+                if sync_res.get("ok"):
+                    synced_via_board = True
+                    eco_now = sync_res.get("economy") or {}
+                    notes.append(
+                        f"国服盘口(poecurrency.top): 1D={eco_now.get('divine_to_exalted')}E, "
+                        f"1C={eco_now.get('chaos_to_exalted')}E, 已更新 {eco_now.get('item_count', 0)} 项材料"
+                    )
+                    if "currency_rates" in targets:
+                        refreshed.append("currency_rates")
+                    if "crafting_materials" in targets:
+                        refreshed.append("crafting_materials")
+            except Exception as e:
+                notes.append(f"poecurrency.top 同步异常，尝试兜底: {e}")
+
+            if not synced_via_board and self.trade.cookie:
+                anchors = [
+                    ("神圣石", "divine_to_exalted", 10, 5000),
+                    ("混沌石", "chaos_to_exalted", 1, 100),
+                    ("剥离石", "annul_to_exalted", 2, 300),
+                    ("瓦尔宝珠", "vaal_to_exalted", 1, 50),
+                ]
+                eco = self.scorer.intel.setdefault("economy", {})
+                mats = self.scorer.intel.setdefault("crafting_materials_ex", {})
+                for cname, eco_key, min_e, max_e in anchors:
                     try:
                         p = {
                             "query": {
                                 "status": {"option": "any"},
-                                "type": q_name,
-                                "filters": {"trade_filters": {"disabled": False, "filters": {"collapse": {"option": "true"}, "price": {"option": "exalted_divine", "min": 1}}}},
+                                "type": cname,
+                                "filters": {"trade_filters": {"disabled": False, "filters": {"collapse": {"option": "true"}, "price": {"option": "exalted", "min": min_e}}}},
                             },
                             "sort": {"price": "asc"},
                         }
-                        r = self.trade.search_and_fetch(p, fetch_limit=8)
-                        vals_ex = []
-                        for row in r["listings"]:
-                            pr = (row.get("listing") or {}).get("price") or {}
-                            amt = float(pr.get("amount") or 0)
-                            cur = str(pr.get("currency") or "")
-                            if cur == "exalted" and amt > 0:
-                                vals_ex.append(amt)
-                            elif cur == "divine" and amt > 0:
-                                vals_ex.append(amt * div_rate_cur)
-                        if len(vals_ex) >= 3:
-                            vals_ex.sort()
-                            med = round(vals_ex[len(vals_ex) // 2], 1)
-                            mats[mat_key] = med
-                            notes.append(f"{q_name}={med}E")
+                        r = self.trade.search_and_fetch(p, fetch_limit=10)
+                        vals = [
+                            float(row["listing"]["price"]["amount"])
+                            for row in r["listings"]
+                            if row.get("listing", {}).get("price", {}).get("currency") == "exalted"
+                            and min_e <= float(row["listing"]["price"]["amount"]) <= max_e
+                        ]
+                        if len(vals) >= 3:
+                            vals.sort()
+                            med = round(vals[len(vals) // 2], 2)
+                            eco[eco_key] = med
+                            if cname in mats:
+                                mats[cname] = med
+                            notes.append(f"{cname}={med}E")
                     except Exception:
                         continue
-            now_s = _now_iso()
-            if "currency_rates" in targets:
-                fmap["currency_rates"] = now_s
-                refreshed.append("currency_rates")
-            if "crafting_materials" in targets:
-                fmap["crafting_materials"] = now_s
-                refreshed.append("crafting_materials")
+                now_s = _now_iso()
+                if "currency_rates" in targets:
+                    fmap["currency_rates"] = now_s
+                    refreshed.append("currency_rates")
+                if "crafting_materials" in targets:
+                    fmap["crafting_materials"] = now_s
+                    refreshed.append("crafting_materials")
+
+        equip_targets = [t for t in targets if t not in ("currency_rates", "crafting_materials")]
+        if equip_targets and not self.trade.cookie:
+            if refreshed:
+                self._save_intel()
+                return {
+                    "ok": True,
+                    "refreshed": refreshed,
+                    "stale": equip_targets,
+                    "notes": notes,
+                    "message": f"已完成实时汇率/材料同步（{', '.join(refreshed)}）；装备部位行情需配置国服市集 Cookie。",
+                }
+            return {"ok": False, "refreshed": [], "stale": targets, "error": "尚未配置国服市集 Cookie，无法在线刷新装备部位行情（当前使用本地行情缓存继续工作）。"}
 
         # B. 装备部位双层分层抽样（1D~15D 流通层 + 15D~200D 顶配 T 阶安检层）+ 隐式成交消失率复查
         slot_to_trade_cat = {
@@ -624,13 +615,17 @@ class VaultMarketManager:
 
     def _price_ex_from_listings(self, listings: list[dict[str, Any]], is_high_tier: bool = False) -> dict[str, Any]:
         eco = self.scorer.intel.get("economy") or {}
-        rates = {
-            "exalted": 1.0,
-            "divine": float(eco.get("divine_to_exalted") or 120.0),
-            "chaos": float(eco.get("chaos_to_exalted") or 2.0),
-            "vaal": float(eco.get("vaal_to_exalted") or 1.5),
-            "annul": float(eco.get("annul_to_exalted") or 15.0),
-        }
+        try:
+            import currency_rates as _cr
+            rates = _cr.build_trade_currency_map(eco)
+        except Exception:
+            rates = {
+                "exalted": 1.0,
+                "divine": float(eco.get("divine_to_exalted") or 120.0),
+                "chaos": float(eco.get("chaos_to_exalted") or 2.0),
+                "vaal": float(eco.get("vaal_to_exalted") or 1.5),
+                "annul": float(eco.get("annul_to_exalted") or 15.0),
+            }
         samples: list[tuple[float, str]] = []
         for row in listings:
             p = (row.get("listing") or {}).get("price") or {}
